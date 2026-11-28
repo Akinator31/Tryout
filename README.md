@@ -38,6 +38,7 @@ Read [Architecture](docs/architecture.md) for details.
 
 ```bash
 docker build -t tryout-example/cli-hello:dev examples/cli-hello
+docker build -t tryout-example/desktop-hello:dev examples/desktop-hello
 cp deploy/.env.example deploy/.env
 docker compose -f deploy/compose.dev.yaml up -d --build
 # open http://localhost:3000/demo

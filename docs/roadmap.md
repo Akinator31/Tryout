@@ -130,7 +130,6 @@ Done. Checked on the dev stack from an empty database, in a browser:
 | gVisor in `single-host` | runc with `ALLOW_RUNC=true` | Waits for gVisor to run under a rootless daemon ([google/gvisor#12575](https://github.com/google/gvisor/issues/12575)) |
 | Docker endpoint over SSH or TLS | `unix://` or `tcp://` only | |
 | Subdomain routing in the gateway | Path routing only | Needs wildcard DNS and TLS; see [Public exposure](exposure.md) |
-| Minimal desktop example project | No desktop example image | An image with only what its program needs, checked by `scripts/check-image.sh` in CI like `cli-hello` |
 
 ## Done
 
@@ -257,3 +256,7 @@ Done. Checked on the dev stack from an empty database, in a browser:
   warns about GPU projects on a node without a GPU or beyond its `GPU_SESSIONS`; the admin
   shows and edits `gpu` and each node's GPU; `scripts/check-image.sh --gpu` warns about musl
   images and a missing VirtualGL; `scripts/e2e/gpu.ts` checks a GPU node by hand.
+- **M5:** a sample desktop project, `examples/desktop-hello`: Mousepad on the LinuxServer Selkies
+  Debian base, pinned by digest. CI checks it with `scripts/check-image.sh --kind desktop` and
+  publishes it as `tryout-example-desktop-hello`; the dev stack serves it instead of `webtop`,
+  and [Packaging a project](packaging.md) follows it.

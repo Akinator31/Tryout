@@ -136,6 +136,9 @@ jobs:
           - name: tryout-example-cli-hello
             context: examples/cli-hello
             description: Sample Tryout terminal project
+          - name: tryout-example-desktop-hello
+            context: examples/desktop-hello
+            description: Sample Tryout desktop project
     steps:
       - uses: actions/checkout@v7
       - uses: docker/setup-qemu-action@v4
@@ -240,6 +243,9 @@ jobs:
           - name: tryout-example-cli-hello
             context: examples/cli-hello
             description: Sample Tryout terminal project
+          - name: tryout-example-desktop-hello
+            context: examples/desktop-hello
+            description: Sample Tryout desktop project
     steps:
       - uses: actions/checkout@v7
       - name: Image name
@@ -316,12 +322,15 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - name: Build the example project image and the ttyd image
+      - name: Build the example project images and the ttyd image
         run: |
           docker build -t tryout-example/cli-hello:dev examples/cli-hello
+          docker build -t tryout-example/desktop-hello:dev examples/desktop-hello
           docker build -t tryout/ttyd:dev apps/node/ttyd
-      - name: Example image meets the project contract
-        run: scripts/check-image.sh --ttyd-image tryout/ttyd:dev tryout-example/cli-hello:dev
+      - name: Example images meet the project contract
+        run: |
+          scripts/check-image.sh --ttyd-image tryout/ttyd:dev tryout-example/cli-hello:dev
+          scripts/check-image.sh --kind desktop tryout-example/desktop-hello:dev
       - name: Start the stack
         run: |
           cp deploy/.env.example deploy/.env
