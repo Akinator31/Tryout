@@ -6,7 +6,7 @@ import { isIP } from "node:net";
 import { ConfigError, createProblems, reportSchemaErrors, type Report } from "./report.ts";
 import { validateSettingsDocument } from "./schema.ts";
 import { assetHash, assetLogos, loadTheme, type LogoReader } from "./theme.ts";
-import { isObject, parseDuration } from "./values.ts";
+import { isObject, parseDuration, parseListen } from "./values.ts";
 import type { Limits, NodeConfig, ProjectConfig, Settings } from "./config.ts";
 import type { GpuReport } from "../nodes/health.ts";
 import { FORGET_ENDED_MS } from "../queue/timing.ts";
@@ -64,6 +64,8 @@ export function checkSettingsSections(raw: Record<string, unknown>, ctx: { repor
   const nodes = (isObject(raw.nodes) ? raw.nodes : {}) as Record<string, NodeConfig>;
 
   checkServerNames(nodes, report);
+  checkProbeAddresses(nodes, report);
+
   return {
     embed_frame_ancestors: Array.isArray(raw.embed_frame_ancestors) ? (raw.embed_frame_ancestors as string[]) : [],
     theme: loadTheme(raw.theme, readLogo, report),
@@ -110,6 +112,15 @@ function checkServerNames(nodes: Record<string, NodeConfig>, report: Report): vo
         "must be a DNS name: to reach a node by IP address, put the address in the agent's certificate and leave server_name out",
       );
     }
+  }
+}
+
+/** The schema shapes `probe_address` as host:port; its port must also be a valid one. */
+function checkProbeAddresses(nodes: Record<string, NodeConfig>, report: Report): void {
+  for (const [name, n] of Object.entries(nodes)) {
+    if (!isObject(n) || typeof n.probe_address !== "string") continue;
+
+    if (!parseListen(n.probe_address)) report(["nodes", name, "probe_address"], "the port must be between 1 and 65535");
   }
 }
 

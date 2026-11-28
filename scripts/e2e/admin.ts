@@ -55,7 +55,8 @@ async function checkSettings(cookie: string): Promise<void> {
   if (revision === null) fail("the dev stack has no active revision");
 
   const valid = await expect(await call("/admin/api/config/validate", "POST", cookie, { document }), 200, "validate");
-  if (valid.warnings.some((w: string) => w.includes("does not answer"))) fail(`the agent is unreachable: ${valid.warnings}`);
+  // Only node local: local-sub runs with the "subdomain" profile alone.
+  if (valid.warnings.some((w: string) => w.startsWith("node local: the agent does not answer"))) fail(`the agent is unreachable: ${valid.warnings}`);
 
   const ghost = { ...document, nodes: { ...document.nodes, ghost: { ...document.nodes.local, agent_url: "https://127.0.0.1:1" } } };
   const warned = await expect(await call("/admin/api/config/validate", "POST", cookie, { document: ghost }), 200, "validate");

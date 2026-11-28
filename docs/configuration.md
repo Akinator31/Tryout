@@ -244,8 +244,9 @@ the embed page poll instead, which keeps its place in line.
 |---|---|
 | `agent_url` | URL of the agent's private API: `https://host[:port]`, without a path. The agent's certificate must name the host. |
 | `server_name` | Optional: DNS name expected in the agent's certificate when it differs from the host of `agent_url` (a tunnel, a port forward). |
-| `public_url` | URL template loaded by the **browser**; must contain `{session}`, replaced by the session id, in the path (`https://sbx.example.org/s/{session}/`) or in the first label of the host (`https://{session}.sbx.example.org/`). The embed page allows session frames from these URLs only; with `{session}` elsewhere in the host it must allow any origin of that scheme, and the control plane warns at startup. |
+| `public_url` | URL template loaded by the **browser**; must contain `{session}`, replaced by the session id, in the path (`https://sbx.example.org/s/{session}/`) or in the first label of the host (`https://{session}.sbx.example.org/`). It must match how the node routes: the path for a node without `SESSION_DOMAIN`, `{session}.<SESSION_DOMAIN>` as the host, with no path, for a node with one (see [Subdomain routing](exposure.md#subdomain-routing)). The control plane checks it against the agent's `/healthz`: a node whose `public_url` does not match is down, with the reason, and the settings dry run refuses it. The embed page allows session frames from these URLs only; with `{session}` elsewhere in the host it must allow any origin of that scheme, and the control plane warns at startup. |
 | `probe_url` | Optional: URL template reachable **from the control plane**, to check that a session answers: its base path for a terminal, `api/websockets` below it for a desktop. Defaults to `public_url`. |
+| `probe_address` | Optional: `host:port` the control plane connects to for that check, instead of the URL's host, which it keeps for the `Host` header and TLS. For a node that routes by subdomain, whose session hosts the control plane may not resolve: the gateway's address on a private network, such as `10.0.50.10:8080`. |
 | `max_sessions` | Cap on concurrent sessions on the node, all projects combined. |
 
 ### Projects
@@ -428,6 +429,7 @@ publication, rollback, logo upload and stop is logged with the account name.
 | `SESSION_MAX_AGE_CAP` | `2h` | Maximum age enforced whatever is requested. |
 | `GPU_DEVICES` | — | Optional. CDI device names given to GPU sessions, comma-separated (`nvidia.com/gpu=all`). The agent then refuses to start unless the `runsc` runtime has `--nvproxy` in its `runtimeArgs`. See [GPU desktop sessions](gpu.md). |
 | `GPU_SESSIONS` | — | Required with `GPU_DEVICES`: cap on concurrent GPU sessions, on top of `MAX_SESSIONS`. |
+| `SESSION_DOMAIN` | — | Optional. Serves each session at the root of its own host, `<id>.<SESSION_DOMAIN>`, rather than under `/s/<id>/`: a DNS name such as `sbx.example.org`, without scheme, port or leading dot. Set the same value on the gateway; the agent then gives sessions the root as base path (`SUBFOLDER=/`, `TRYOUT_BASE_PATH=/`, ttyd without a base path) and reports the domain on `/healthz`. See [Subdomain routing](exposure.md#subdomain-routing). |
 | `TTYD_IMAGE` | the release's | The web terminal mounted into terminal sessions: an image holding a static `/ttyd`. Published node images default to the `tryout-ttyd` image of their release, pinned by digest; a local build has no default. The agent pulls it at startup and refuses to start when it is missing or built for another architecture. Outside `dev`, a reference without a digest is a warning. |
 
 ## Gateway
@@ -438,6 +440,7 @@ publication, rollback, logo upload and stop is logged with the account name.
 | `ADMIN_SOCKET` | `unix:///run/tryout/gateway.sock` | Admin API, shared with the agent only. |
 | `GATEWAY_TOKEN` | — | Required. |
 | `FRAME_ANCESTORS` | `'self'` | Origins allowed to embed sessions, space-separated: the control plane's origin and every portfolio's origin. The session iframe lives inside the embed page, itself inside the portfolio, and browsers check every ancestor. |
+| `SESSION_DOMAIN` | — | Optional, the agent's value: routes by host, `<id>.<SESSION_DOMAIN>` to the session at its root. `/s/<id>/` then answers `404` on every host, and `/healthz` answers on any host but a session's, where it belongs to the session. |
 
 ## Desktop session defaults
 

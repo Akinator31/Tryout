@@ -24,6 +24,7 @@ export interface NodeSettings {
   server_name?: string;
   public_url: string;
   probe_url?: string;
+  probe_address?: string;
   max_sessions: number;
 }
 

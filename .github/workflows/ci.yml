@@ -331,6 +331,10 @@ jobs:
         run: |
           scripts/check-image.sh --ttyd-image tryout/ttyd:dev tryout-example/cli-hello:dev
           scripts/check-image.sh --kind desktop tryout-example/desktop-hello:dev
+      - name: Example images served at the root (subdomain routing)
+        run: |
+          scripts/check-image.sh --root --ttyd-image tryout/ttyd:dev tryout-example/cli-hello:dev
+          scripts/check-image.sh --root --kind desktop tryout-example/desktop-hello:dev
       - name: Start the stack
         run: |
           cp deploy/.env.example deploy/.env
@@ -359,12 +363,24 @@ jobs:
         run: >-
           node scripts/e2e/reattach.ts http://localhost:3000 cli-hello --
           docker compose -f deploy/compose.dev.yaml up -d --force-recreate --no-deps gateway
+      # Both nodes share the runner's Docker daemon, so the first node's agent stops first.
+      - name: Start the subdomain node
+        run: |
+          docker compose -f deploy/compose.dev.yaml stop agent
+          docker compose -f deploy/compose.dev.yaml --profile subdomain up -d --build agent-sub gateway-sub
+          for _ in $(seq 60); do
+            curl -fs localhost:8081/healthz >/dev/null && exit 0
+            sleep 1
+          done
+          exit 1
+      - name: Subdomain routing
+        run: node scripts/e2e/subdomain.ts
       - name: Logs
         if: always()
-        run: docker compose -f deploy/compose.dev.yaml logs --no-color
+        run: docker compose -f deploy/compose.dev.yaml --profile subdomain logs --no-color
       - name: Stop
         if: always()
-        run: docker compose -f deploy/compose.dev.yaml down -v
+        run: docker compose -f deploy/compose.dev.yaml --profile subdomain down -v
 
   e2e-deploy:
     # The production layout of docs/deployment.md: deploy/node and deploy/control-plane

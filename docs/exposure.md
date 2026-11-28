@@ -7,7 +7,7 @@ plain port forward.
 | Service | Expose? | Note |
 |---|---|---|
 | control plane (`:3000`) | yes | serves the embed page and the queue API |
-| gateway of each node (`:8080`) | yes | serves sessions |
+| gateway of each node (`:8080`) | yes | serves sessions, by path or by subdomain |
 | agent (`:7000`) | **no** | private network, VPN or tunnel to the control plane, carrying TLS end to end: the agent requires a client certificate ([Certificates](certificates.md)) |
 
 ## Event stream
@@ -44,13 +44,60 @@ A session is served under `https://<node-host>/s/<id>/`. You need **one hostname
 certificate per node**. A single subdomain level is enough, which most providers' free
 certificates cover.
 
-```json
-"public_url": "https://sbx-gui.example.dev/s/{session}/"
+```yaml
+public_url: https://sbx-gui.example.dev/s/{session}/
 ```
 
-Subdomain-per-session routing (`https://{session}.sbx.example.org/`) would give each session its
-own origin, but it needs wildcard DNS and TLS. **The gateway currently routes by path only.**
-Subdomain routing is on the [Roadmap](roadmap.md).
+Every session of the node shares one browser origin. The gateway strips cookies and service
+worker headers so that one session cannot reach into another through the browser, but sessions
+still share the origin's storage (`localStorage`, IndexedDB).
+
+## Subdomain routing
+
+A node with `SESSION_DOMAIN` serves each session at the root of its own host,
+`https://<id>.<SESSION_DOMAIN>/`. Each session gets **its own origin**: its storage, its service
+workers and its permissions are its own, and an application that only works at the root of a
+host runs unchanged.
+
+1. Choose a domain for the node's sessions, such as `sbx.example.org`, under a
+   [domain used for nothing but Tryout](#use-a-dedicated-domain-for-sessions).
+2. Point **wildcard DNS** `*.sbx.example.org` at the node's proxy or tunnel.
+3. Get a **wildcard certificate** for `*.sbx.example.org`. Certificate authorities issue those
+   through the DNS-01 challenge only, so your proxy needs API access to your DNS provider; a
+   tunnel or proxy service that terminates TLS for you may cover it instead. A wildcard covers
+   one level: `*.sbx.example.org` does not cover `<id>.gui.sbx.example.org`.
+4. Make the proxy forward every `*.sbx.example.org` host to the gateway, **keeping the `Host`
+   header**: the gateway reads the session from it. WebSockets must pass too.
+5. Set `SESSION_DOMAIN=sbx.example.org` on the agent **and** the gateway (`deploy/node/.env`),
+   and the node's `public_url` in the settings:
+
+   ```yaml
+   public_url: https://{session}.sbx.example.org/
+   probe_address: 10.0.50.10:8080   # optional: see below
+   ```
+
+A node routes one way only. With `SESSION_DOMAIN`, `/s/<id>/` answers `404` on every host, since
+serving it as well would put sessions on a shared origin again. Anything but
+`<26 characters>.<SESSION_DOMAIN>` (compared in lowercase, without the port) answers `404`;
+`/healthz` answers on any other host, such as the bare domain, and belongs to the session on a
+session host.
+
+The control plane checks the node's `public_url` (host `{session}.<SESSION_DOMAIN>`, no path)
+against the `session_domain` its agent reports:
+a node whose `public_url` does not match is down, with the reason in the admin's Nodes page and
+the logs, and the settings dry run refuses it.
+
+The control plane checks that a new session answers before it hands out its URL. If it cannot
+resolve `<id>.sbx.example.org`, or should not go through the public proxy, set `probe_address`
+to the gateway's address: the control plane connects there and keeps the session's host in the
+`Host` header and for TLS. A `probe_url` still works when the control plane can resolve the
+session hosts.
+
+Sessions of one domain are still the **same site** for browsers, unless the domain is listed on
+the [Public Suffix List](https://publicsuffix.org/), which Tryout does not require: a session
+could set a cookie for `sbx.example.org` that its siblings' requests would carry. The gateway
+therefore keeps its full hardening in both modes: no cookies in either direction, no service
+worker scope header, `no-referrer`, enforced `frame-ancestors`.
 
 ## Use a dedicated domain for sessions
 

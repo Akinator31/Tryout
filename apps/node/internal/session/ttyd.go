@@ -68,24 +68,26 @@ func program(r Request, img Image) ([]string, error) {
 }
 
 // ttydArgs are the options of the agent's ttyd, all locked: writable, one
-// client at a time, the session's base path, the Tryout theme and no
-// "leave this page?" prompt. ttyd reads a client option's value as JSON when
-// it parses, so the font stack, which starts with a quoted name, is sent as a
-// JSON string. "--" ends the options, so that an argument of the program
-// that starts with a dash is not read as one of ttyd's.
+// client at a time, the session's base path (none when the node routes by
+// host), the Tryout theme and no "leave this page?" prompt. ttyd reads a
+// client option's value as JSON when it parses, so the font stack, which
+// starts with a quoted name, is sent as a JSON string. "--" ends the options,
+// so that an argument of the program that starts with a dash is not read as
+// one of ttyd's.
 func ttydArgs(r Request) []string {
 	theme, _ := json.Marshal(ttydTheme)
 	font, _ := json.Marshal(ttydFont)
-	return []string{
-		"--writable",
-		"--max-clients", "1",
-		"--port", strconv.Itoa(ttydPort),
-		"--base-path", "/s/" + r.ID,
-		"--client-option", "disableLeaveAlert=true",
-		"--client-option", "fontFamily=" + string(font),
-		"--client-option", "theme=" + string(theme),
-		"--",
+
+	args := []string{"--writable", "--max-clients", "1", "--port", strconv.Itoa(ttydPort)}
+	if base := r.BasePath(); base != "" {
+		args = append(args, "--base-path", base)
 	}
+	return append(args,
+		"--client-option", "disableLeaveAlert=true",
+		"--client-option", "fontFamily="+string(font),
+		"--client-option", "theme="+string(theme),
+		"--",
+	)
 }
 
 // ttydMount mounts the ttyd image read-only at ttydDir.

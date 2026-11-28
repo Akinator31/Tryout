@@ -45,6 +45,21 @@ Two one-shot services, `pki-ca` and `pki-node`, create the mutual TLS certificat
 control plane and the agent in the `pki` volume on the first start, and reuse them afterwards
 (see [Certificates](certificates.md)). `down -v` removes them.
 
+### Subdomain routing
+
+A second node, `local-sub`, serves its sessions at `http://<id>.localhost:8081/`
+([subdomain routing](exposure.md#subdomain-routing)), for the project `cli-hello-sub`. Both
+nodes use your Docker daemon, and an agent manages every session of its daemon, so run one
+agent at a time:
+
+```bash
+docker compose -f deploy/compose.dev.yaml stop agent
+docker compose -f deploy/compose.dev.yaml --profile subdomain up -d --build agent-sub gateway-sub
+```
+
+Browsers resolve `*.localhost` to your machine. Until the profile runs, the admin shows
+`local-sub` as unreachable and `cli-hello-sub` visitors wait.
+
 ## Test
 
 ```bash
@@ -58,6 +73,7 @@ node scripts/e2e/limits.ts   # per-IP limits on tickets and event streams
 node scripts/e2e/reattach.ts http://localhost:3000 cli-hello -- \
   docker compose -f deploy/compose.dev.yaml up -d --force-recreate --no-deps gateway
                              # a session survives the gateway being recreated
+node scripts/e2e/subdomain.ts # with the subdomain profile: sessions at <id>.localhost, 404s, dry run
 scripts/e2e/deploy.sh        # the production layout with gVisor; Docker Desktop: see the script
 (cd apps/node && go test ./...)
 (cd apps/control-plane && npm ci && npm run typecheck && npm test)
@@ -68,7 +84,7 @@ scripts/e2e/deploy.sh        # the production layout with gVisor; Docker Desktop
 ## Stop
 
 ```bash
-docker compose -f deploy/compose.dev.yaml down -v
+docker compose -f deploy/compose.dev.yaml --profile subdomain down -v
 ```
 
 The agent removes sessions still running the next time it starts. To clean them up right away:

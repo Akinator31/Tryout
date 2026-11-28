@@ -27,7 +27,7 @@ browser ─► control plane (TypeScript)   queue, tickets, embed page
               │ (calls nodes, never the reverse)
               ▼
            node: agent (Go)             sole holder of the Docker socket
-                 gateway (Go)           public proxy /s/<id>/, no Docker socket
+                 gateway (Go)           public proxy /s/<id>/ or <id>.<domain>, no Docker socket
                    ▼
                  session container      hardened, runsc or runc, destroyed at the end
 ```

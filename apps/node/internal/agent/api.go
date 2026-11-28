@@ -34,7 +34,9 @@ func (a *Agent) Handler() http.Handler {
 }
 
 // handleHealthz describes the node and its load, counting the sessions being
-// created as reserveSlot does. A GPU node adds its devices, GPU_SESSIONS and
+// created as reserveSlot does. session_domain says how the gateway routes
+// (empty: by path), so that the control plane can check the node's
+// public_url. A GPU node adds its devices, GPU_SESSIONS and
 // the GPU sessions in use. The node is healthy when its
 // Docker daemon answers: otherwise it answers 503, since it could neither
 // start nor list sessions.
@@ -54,6 +56,7 @@ func (a *Agent) handleHealthz(w http.ResponseWriter, r *http.Request) {
 		"runtimes":        sortedKeys(a.policy.Runtimes),
 		"sessions":        n.all + a.creatingCount(),
 		"max_sessions":    a.maxSessions,
+		"session_domain":  a.policy.SessionDomain,
 	}
 	if len(a.policy.GPUDevices) > 0 {
 		health["gpu"] = a.gpuHealth(n)

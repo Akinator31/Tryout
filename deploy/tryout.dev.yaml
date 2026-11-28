@@ -38,6 +38,14 @@ nodes:
     public_url: http://localhost:8080/s/{session}/
     probe_url: http://tryout-gateway:8080/s/{session}/
     max_sessions: 6
+  # Routes by subdomain (SESSION_DOMAIN=localhost); up only with the "subdomain" profile of
+  # compose.dev.yaml. The control plane cannot resolve <id>.localhost to the gateway, so the
+  # readiness probe connects to probe_address and keeps the session's host.
+  local-sub:
+    agent_url: https://agent-sub:7000
+    public_url: http://{session}.localhost:8081/
+    probe_address: tryout-gateway-sub:8080
+    max_sessions: 2
 
 projects:
   cli-hello:
@@ -55,3 +63,10 @@ projects:
     port: 3000
     max_sessions: 1
     max_age: 15m
+  cli-hello-sub:
+    title: Hello CLI (subdomain)
+    node: local-sub
+    image: tryout-example/cli-hello:dev
+    kind: terminal
+    max_sessions: 1
+    max_age: 10m

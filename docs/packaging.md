@@ -124,7 +124,10 @@ image does not answer. Its options mirror the project's configuration:
 - `--env KEY=VALUE`, repeatable, for the project's variables;
 - `--runtime runsc` to try the image under gVisor, like a production node;
 - `--gpu`, for a desktop with `gpu: true`, to warn about what keeps it on the CPU (see
-  [Package a GPU project](gpu.md#package-a-gpu-project)).
+  [Package a GPU project](gpu.md#package-a-gpu-project));
+- `--root`, to serve the session at the root, as on a node with
+  [subdomain routing](exposure.md#subdomain-routing): no base path, `SUBFOLDER=/`. An image
+  meant for both kinds of node passes the check with and without it.
 
 The check only proves that the page answers. Open a shell in similar conditions to try the tool
 itself:

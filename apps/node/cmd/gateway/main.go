@@ -1,6 +1,8 @@
 // tryout-gateway: public reverse proxy for sessions. It has NO Docker socket.
 //
-// Public:  /s/<session-id>/...  -> session container (HTTP + WebSocket)
+// Public:  /s/<session-id>/...  -> session container (HTTP + WebSocket);
+// with SESSION_DOMAIN, <session-id>.<SESSION_DOMAIN>/... instead
+//
 // Admin:   PUT /routes on a unix socket (bearer token, agent only)
 //
 // This file reads the environment and serves the two listeners; the gateway
@@ -17,6 +19,7 @@ import (
 
 	"github.com/Akinator31/Tryout/apps/node/internal/gateway"
 	"github.com/Akinator31/Tryout/apps/node/internal/logging"
+	"github.com/Akinator31/Tryout/apps/node/internal/routes"
 	"github.com/Akinator31/Tryout/apps/node/internal/version"
 )
 
@@ -27,8 +30,12 @@ func main() {
 	if token == "" {
 		fatal("GATEWAY_TOKEN required")
 	}
+	domain, err := routes.ParseSessionDomain(os.Getenv("SESSION_DOMAIN"))
+	if err != nil {
+		fatal("refusing to start", "err", err)
+	}
 	frameAncestors := env("FRAME_ANCESTORS", "'self'")
-	g := gateway.New(token, frameAncestors)
+	g := gateway.New(gateway.Config{Token: token, FrameAncestors: frameAncestors, SessionDomain: domain})
 
 	adminPath := strings.TrimPrefix(env("ADMIN_SOCKET", "unix:///run/tryout/gateway.sock"), "unix://")
 	ln, err := listenAdminSocket(adminPath)
@@ -45,7 +52,7 @@ func main() {
 		ErrorLog:          logging.HTTPErrorLog(slog.Default()),
 		// no Read/WriteTimeout: WebSocket streams live for the whole session
 	}
-	slog.Info("gateway listening", "public", srv.Addr, "version", version.Version, "frame_ancestors", frameAncestors)
+	slog.Info("gateway listening", "public", srv.Addr, "version", version.Version, "frame_ancestors", frameAncestors, "session_domain", domain)
 	fatal("public server", "err", srv.ListenAndServe())
 }
 

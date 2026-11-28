@@ -203,6 +203,11 @@
           "description": "URL template reachable from the control plane, to check that a session answers. Defaults to public_url.",
           "$ref": "#/$defs/session_url"
         },
+        "probe_address": {
+          "description": "host:port the control plane connects to when it checks that a session answers, keeping the host of the probed URL for the Host header and TLS. For a node that routes by subdomain, whose session hosts the control plane cannot resolve (the gateway's address on a private network).",
+          "type": "string",
+          "pattern": "^(\\[[0-9A-Fa-f:.]+\\]|[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?):[0-9]{1,5}$"
+        },
         "max_sessions": {
           "description": "Cap on concurrent sessions on the node, all projects combined.",
           "type": "integer",

@@ -133,6 +133,21 @@ test("validate warns about GPU projects on a node without a GPU, or beyond its G
   ]);
 });
 
+test("validate refuses a public_url that does not fit the routing its node reports", async (t) => {
+  const { call } = await setup(t, { reports: { "n1.example": { session_domain: "sbx.example" }, "n2.example": { session_domain: "" } } });
+  const document = settings({
+    nodes: { n1: node(), n2: { ...node("n2"), public_url: "https://{session}.n2.example/" }, n3: { ...node("n3"), public_url: "https://{session}.n3.example/" } },
+  });
+
+  const res = await call("/admin/api/config/validate", { method: "POST", body: { document } });
+  assert.equal(res.status, 422);
+  assert.deepEqual(res.body.problems, [
+    "node n1: the node's SESSION_DOMAIN is sbx.example: public_url must be scheme://{session}.sbx.example[:port]/, with no path: the gateway serves sessions at the root",
+    "node n2: the node routes by path (no SESSION_DOMAIN): public_url must put {session} in the path, such as https://node.example/s/{session}/",
+    "node n3: the node routes by path (no SESSION_DOMAIN): public_url must put {session} in the path, such as https://node.example/s/{session}/",
+  ]);
+});
+
 test("validate refuses an invalid document without probing its nodes", async (t) => {
   const { call, probed } = await setup(t);
 
@@ -235,7 +250,7 @@ test("only small images in base64 are stored", async (t) => {
 
 test("nodes show their last health check, with only the known fields of the agent's report", async (t) => {
   const gpu = { devices: ["nvidia.com/gpu=all"], sessions: 2, in_use: 1 };
-  const report = { ok: true, version: "0.2.0", profile: "strict", arch: "arm64", default_runtime: "runsc", runtimes: ["runsc"], sessions: 1, max_sessions: 4, gpu, extra: "<b>" };
+  const report = { ok: true, version: "0.2.0", profile: "strict", arch: "arm64", default_runtime: "runsc", runtimes: ["runsc"], sessions: 1, max_sessions: 4, session_domain: "", gpu, extra: "<b>" };
   const { call } = await setup(t, {
     nodeNames: ["n1", "n2", "n3"],
     health: {
@@ -252,7 +267,7 @@ test("nodes show their last health check, with only the known fields of the agen
         name: "n1",
         up: true,
         checked_at: 5000,
-        agent: { version: "0.2.0", profile: "strict", arch: "arm64", default_runtime: "runsc", runtimes: ["runsc"], sessions: 1, max_sessions: 4, gpu },
+        agent: { version: "0.2.0", profile: "strict", arch: "arm64", default_runtime: "runsc", runtimes: ["runsc"], sessions: 1, max_sessions: 4, session_domain: "", gpu },
         tickets: { waiting: 3, starting: 0, active: 2 },
       },
       { name: "n2", up: false, checked_at: 6000, error: "agent 503: docker: unreachable", tickets: none },

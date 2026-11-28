@@ -24,7 +24,8 @@ type config struct {
 }
 
 // loadConfig reads the agent's environment variables and applies their
-// defaults. It does not validate them: CheckProfile and serverTLS do.
+// defaults. It does not validate them: CheckProfile and serverTLS do, and
+// main checks SESSION_DOMAIN.
 func loadConfig() config {
 	maxSessions, _ := strconv.Atoi(env("MAX_SESSIONS", "10"))
 	maxAge, _ := time.ParseDuration(env("SESSION_MAX_AGE_CAP", "2h"))
@@ -42,6 +43,7 @@ func loadConfig() config {
 			TTYDImage:      env("TTYD_IMAGE", version.TTYDImage),
 			GPUDevices:     list(os.Getenv("GPU_DEVICES")),
 			GPUSessions:    gpuSessions,
+			SessionDomain:  os.Getenv("SESSION_DOMAIN"),
 		},
 		listen:           env("AGENT_LISTEN", ":7000"),
 		tlsCert:          os.Getenv("AGENT_TLS_CERT"),

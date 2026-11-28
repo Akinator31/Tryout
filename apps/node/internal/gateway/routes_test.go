@@ -14,7 +14,7 @@ import (
 func newTestGateway(t *testing.T, upstream *httptest.Server, strip bool) (*Gateway, string) {
 	t.Helper()
 
-	g := New("secret", "https://portfolio.example")
+	g := New(Config{Token: "secret", FrameAncestors: "https://portfolio.example"})
 	id := strings.Repeat("a", 26)
 	p, err := g.newProxy(routes.Route{ID: id, Target: upstream.URL, StripPrefix: strip})
 	if err != nil {
@@ -84,7 +84,7 @@ func TestPublicRejectsUnknownAndMalformed(t *testing.T) {
 // TestAdminRequiresToken checks that PUT /routes needs the bearer token and
 // applies the route table.
 func TestAdminRequiresToken(t *testing.T) {
-	g := New("secret", "")
+	g := New(Config{Token: "secret"})
 	body := `[{"id":"` + strings.Repeat("c", 26) + `","target":"http://x:1"}]`
 
 	for token, want := range map[string]int{"": 401, "wrong": 401, "secret": 204} {
@@ -104,7 +104,7 @@ func TestAdminRequiresToken(t *testing.T) {
 	}
 
 	rec := httptest.NewRecorder()
-	New("", "").Admin().ServeHTTP(rec, httptest.NewRequest("PUT", "/routes", strings.NewReader(body)))
+	New(Config{}).Admin().ServeHTTP(rec, httptest.NewRequest("PUT", "/routes", strings.NewReader(body)))
 	if rec.Code != 401 {
 		t.Errorf("a gateway without a token must refuse every table, got %d", rec.Code)
 	}

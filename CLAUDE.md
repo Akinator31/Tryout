@@ -28,7 +28,7 @@ host layout or architecture.
 browser ─► control plane (TypeScript)   queue, tickets, /embed/<project>; calls nodes (never the reverse)
               ▼
            node: agent (Go)             only component with the Docker socket; hard-coded hardening
-                 gateway (Go)           public reverse proxy /s/<id>/; NO Docker socket
+                 gateway (Go)           public reverse proxy /s/<id>/ or <id>.<SESSION_DOMAIN>; NO Docker socket
                    ▼
                  session container      per-session --internal network; gateway attached to it
 ```
@@ -40,9 +40,12 @@ Key facts that are easy to forget:
   plain-HTTP mode. The dev compose file creates the PKI in a volume (`pki-ca`, `pki-node`).
 - **Agent ↔ gateway** talk over a **unix socket in a shared volume**, never TCP: the gateway joins
   every session network, so a TCP admin port would be reachable from sessions.
-- **Session URL = capability**: `/s/<26 base32 chars>/` (130 bits). There are no cookies; the
-  gateway strips `Set-Cookie`, incoming `Cookie` and `Service-Worker-Allowed`, and enforces
-  `frame-ancestors` and `Referrer-Policy: no-referrer`.
+- **Session URL = capability**: `/s/<26 base32 chars>/` (130 bits), or `<id>.<SESSION_DOMAIN>/`
+  on a node that routes by subdomain (`SESSION_DOMAIN`, read by agent and gateway; one mode per
+  node; the control plane holds a node down when its `public_url` does not match the
+  `session_domain` of `/healthz`). There are no cookies; the gateway strips `Set-Cookie`,
+  incoming `Cookie` and `Service-Worker-Allowed`, and enforces `frame-ancestors` and
+  `Referrer-Policy: no-referrer`, in both modes.
 - **Node profiles** (`NODE_PROFILE`):
   - `dev`: anything goes, local only;
   - `strict`: dedicated machine or VM, gVisor required;
@@ -57,7 +60,7 @@ Key facts that are easy to forget:
 - **Desktop sessions**:
   - LinuxServer/Selkies images need `CHOWN`, `SETUID`, `SETGID`, `DAC_OVERRIDE`, `FOWNER` and
     `KILL` for their s6 init. Everything else is dropped.
-  - The agent sets `SUBFOLDER=/s/<id>/` for base-path routing.
+  - The agent sets `SUBFOLDER=/s/<id>/` for base-path routing (`/` on a subdomain node).
   - It also sets defaults a project may override: 720p, 96 DPI, 15–30 fps, audio off.
   - It locks, with no override: file transfer, microphone, webcam, printing, gamepads, second
     screen.
@@ -97,7 +100,7 @@ schema/               tryout.schema.json (source of truth) + testdata/ fixtures 
 examples/cli-hello/   sample terminal project (its program only; the agent's ttyd serves it)
 examples/desktop-hello/
                       sample desktop project (Mousepad on the LinuxServer Selkies Debian base)
-scripts/              e2e/ (cli, metrics, admin, queue, sse, mtls, limits, reattach, gpu .ts; deploy.sh),
+scripts/              e2e/ (cli, metrics, admin, queue, sse, mtls, limits, reattach, subdomain, gpu .ts; deploy.sh),
                       check-image.sh, feasibility-node.sh, sync-schema.sh, subset-fonts.sh
 docs/                 Zensical documentation (English)
 SECURITY.md           threat model and profiles (included in the docs site)
@@ -161,6 +164,13 @@ vault with the original stack study (in French) and its sources.
     Virtual machine node guide (`docs/vm-node.md`): `strict` in a KVM VM, hypervisor firewall,
     runc inside the VM for desktops without GPU (`ALLOW_RUNC=true`, no new profile); followed
     by hand on Proxmox VE.
+    Subdomain routing (`docs/exposure.md`): `SESSION_DOMAIN` on agent and gateway
+    (`routes.ParseSessionDomain`, `gateway/host.go`), sessions at the root, `/s/` refused;
+    `session_domain` on `/healthz`, checked by `nodes/routing.ts` (node down, dry-run refusal);
+    node `probe_address` (`nodes/runtime.ts`, `node:http` since `fetch` drops `Host`);
+    `scripts/check-image.sh --root`; dev stack `--profile subdomain` (agent-sub, gateway-sub,
+    node `local-sub`, never alongside `agent`: two agents on one daemon fight) and
+    `scripts/e2e/subdomain.ts` in CI.
 
   Next: the rest of M5 (`docs/roadmap.md`).
 - CI publishes `tryout-ttyd` (first), `tryout-node`, `tryout-control-plane`,
@@ -219,7 +229,11 @@ node scripts/e2e/cli.ts && node scripts/e2e/metrics.ts && node scripts/e2e/admin
   && node scripts/e2e/limits.ts \
   && node scripts/e2e/reattach.ts http://localhost:3000 cli-hello -- \
        docker compose -f deploy/compose.dev.yaml up -d --force-recreate --no-deps gateway
-docker compose -f deploy/compose.dev.yaml down -v
+# Subdomain node: one agent per Docker daemon at a time
+docker compose -f deploy/compose.dev.yaml stop agent
+docker compose -f deploy/compose.dev.yaml --profile subdomain up -d --build agent-sub gateway-sub
+node scripts/e2e/subdomain.ts
+docker compose -f deploy/compose.dev.yaml --profile subdomain down -v
 # Production layout (deploy/node + deploy/control-plane); defaults to strict + gVisor.
 # Docker Desktop: NODE_PROFILE=dev HOST_ADDR=host.docker.internal BIND_ADDR=127.0.0.1 CHOWN_CMD=: DOCKER_GID=0
 # Single-host: NODE_USER=tryout, a user set up as in docs/single-host.md (needs sudo; CI only)

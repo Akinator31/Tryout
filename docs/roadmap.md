@@ -128,7 +128,6 @@ Done. Checked on the dev stack from an empty database, in a browser:
 |---|---|---|
 | gVisor in `single-host` | runc with `ALLOW_RUNC=true` | Waits for gVisor to run under a rootless daemon ([google/gvisor#12575](https://github.com/google/gvisor/issues/12575)) |
 | Docker endpoint over SSH or TLS | `unix://` or `tcp://` only | |
-| Subdomain routing in the gateway | Path routing only | Needs wildcard DNS and TLS; see [Public exposure](exposure.md) |
 
 ## Done
 
@@ -263,3 +262,9 @@ Done. Checked on the dev stack from an empty database, in a browser:
   on the hypervisor, and runc inside the VM for desktops without GPU, with the VM as the
   boundary (`ALLOW_RUNC=true`, no new profile). Examples for Proxmox VE and libvirt. See
   [Virtual machine node](vm-node.md).
+- **M5:** subdomain routing: a node with `SESSION_DOMAIN` serves each session at the root of
+  `<id>.<SESSION_DOMAIN>`, its own origin, and refuses `/s/<id>/`. The agent reports the domain
+  on `/healthz`, and the control plane holds a node whose `public_url` does not match as down;
+  `probe_address` lets it probe session hosts it cannot resolve. `scripts/check-image.sh --root`
+  checks an image at the root; the dev stack's `subdomain` profile and `scripts/e2e/subdomain.ts`
+  test it in CI. See [Public exposure](exposure.md#subdomain-routing).

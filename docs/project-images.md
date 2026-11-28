@@ -17,7 +17,10 @@ An image that **serves its own page** (a desktop, or a terminal with a `port`) a
 
 - listens over **HTTP** on the port declared in the configuration (`port`), on every interface;
 - serves its UI **under the path `$TRYOUT_BASE_PATH`** (e.g. `/s/abc…`), or the project
-  declares `strip_prefix: true`.
+  declares `strip_prefix: true`. On a node with [subdomain routing](exposure.md#subdomain-routing),
+  `TRYOUT_BASE_PATH` is `/`: the session has its own host and the UI is served at its root
+  (`strip_prefix` then changes nothing). Read the variable rather than assuming `/s/`, and the
+  same image runs on both kinds of node.
 
 ## Private images
 

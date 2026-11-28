@@ -16,6 +16,7 @@ import { settingsRefusal } from "../settings/refusals.ts";
 import type { NodeView } from "../model.ts";
 import {
   agentLine,
+  routingLine,
   checkNodeForm,
   connectionResult,
   downLine,
@@ -61,12 +62,13 @@ interface NodeCardProps {
   onRemove: () => void;
 }
 
-/** The lines under a node's header: what the agent said or why it is down, its GPU, its projects, and the dev profile's warning. */
+/** The lines under a node's header: what the agent said or why it is down, its routing, its GPU, its projects, and the dev profile's warning. */
 function NodeDetails({ node, view, users }: Pick<NodeCardProps, "node" | "view" | "users">) {
   const now = useNow(5000);
   const state = nodeState(view);
   const D = N.details;
   const gpu = view?.agent?.gpu;
+  const routing = view && routingLine(view);
 
   const first = {
     draft: D.draft,
@@ -78,6 +80,7 @@ function NodeDetails({ node, view, users }: Pick<NodeCardProps, "node" | "view" 
   return (
     <>
       {first && <DetailLine tone={state === "unreachable" ? "error" : "muted"}>{first}</DetailLine>}
+      {state === "healthy" && routing && <DetailLine>{routing}</DetailLine>}
       {state === "healthy" && gpu && <DetailLine>{D.gpu(gpu.in_use, gpu.sessions, gpu.devices)}</DetailLine>}
       {state !== "unreachable" && <DetailLine>{D.users(users)}</DetailLine>}
       {state === "healthy" && view?.agent?.profile === "dev" && <DetailLine tone="warning">{D.dev}</DetailLine>}
@@ -192,6 +195,7 @@ function NodeFields({ form, set, shown, isNew }: NodeFieldsProps) {
       <FormField label={F.serverName} help={F.serverNameHelp} placeholder={F.placeholders.serverName} {...field("serverName")} />
       <FormField label={F.publicUrl} required help={F.publicUrlHelp} placeholder={F.placeholders.publicUrl} {...field("publicUrl")} />
       <FormField label={F.probeUrl} help={F.probeUrlHelp} {...field("probeUrl")} />
+      <FormField label={F.probeAddress} help={F.probeAddressHelp} {...field("probeAddress")} />
       <Box maxW="200px">
         <FormField label={F.maxSessions} required unit={F.unit} {...field("maxSessions")} mono={false} />
       </Box>

@@ -13,8 +13,9 @@ import (
 
 // newProxy returns the reverse proxy of one session. It keeps the public
 // Host header (so that the apps' Origin checks stay coherent), optionally
-// strips the /s/<id> prefix, never forwards cookies, streams responses
-// immediately (video, terminal) and hardens every response.
+// strips the /s/<id> prefix (a no-op when routing by host, where the path is
+// already the app's), never forwards cookies, streams responses immediately
+// (video, terminal) and hardens every response.
 func (g *Gateway) newProxy(rt routes.Route) (*httputil.ReverseProxy, error) {
 	target, err := url.Parse(rt.Target)
 	if err != nil {
@@ -26,7 +27,7 @@ func (g *Gateway) newProxy(rt routes.Route) (*httputil.ReverseProxy, error) {
 		host := pr.In.Host
 		pr.SetURL(target)
 		pr.Out.Host = host
-		if rt.StripPrefix {
+		if rt.StripPrefix && g.sessionDomain == "" {
 			pr.Out.URL.Path, pr.Out.URL.RawPath = stripPrefix(pr.In.URL.Path, prefix), ""
 		}
 		pr.SetXForwarded()
@@ -61,7 +62,7 @@ func stripPrefix(path, prefix string) string {
 //   - X-Frame-Options and the session's frame-ancestors are replaced by the
 //     gateway's own frame-ancestors (FRAME_ANCESTORS);
 //   - Service-Worker-Allowed is removed: a service worker can never widen its
-//     scope beyond /s/<id>/;
+//     scope beyond /s/<id>/ (path routing, where sessions share an origin);
 //   - Set-Cookie is removed: sessions get no cookies;
 //   - Referrer-Policy is no-referrer: the URL is the credential, never leak it;
 //   - nosniff, and no-store caching.
