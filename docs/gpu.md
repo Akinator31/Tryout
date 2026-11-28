@@ -34,7 +34,8 @@ privilege escalation flaws. Keep the driver up to date, within the versions gVis
 ## Set up the node
 
 The node is a dedicated machine or VM (`strict`), with the GPU passed through to it if it is a
-VM.
+VM ([Virtual machine node](vm-node.md#gpu)). On a node whose default runtime is runc, a GPU
+project sets `runtime: runsc`: the agent refuses a GPU session under any other runtime.
 
 1. **Install an NVIDIA driver that gVisor supports.** nvproxy refuses any driver it does not
    know, and distribution packages often lag behind. List the supported versions with the

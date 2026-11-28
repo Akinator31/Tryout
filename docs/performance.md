@@ -38,8 +38,9 @@ Size for peak load and keep at least one core for the host.
 | gVisor | ~2 |
 | runc, or runc inside a KVM VM | ~3–4 |
 
-A KVM VM (`strict` profile) gives the isolation of a separate kernel at a low CPU cost for video
-encoding, but needs memory set aside for it.
+runc inside a KVM VM (`strict` profile) keeps the host behind a separate kernel at the CPU cost
+of runc, but needs memory set aside for the VM, and its sessions share the VM's kernel. See
+[Virtual machine node](vm-node.md).
 
 ## Measuring a node
 

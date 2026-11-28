@@ -16,8 +16,8 @@ may run elsewhere or on the same machine ([below](#control-plane-on-the-same-mac
     kernel: one kernel flaw lets an escaped session act as the unprivileged user on the host,
     which can still read what that user, or every user, can read. Use it for projects you
     trust and a host with nothing secret in world-readable files. For a host whose other
-    services are valuable, run sessions in a virtual machine node in the `strict` profile
-    instead. See [Security](security.md#single-host-machine-shared-with-other-services).
+    services are valuable, run sessions in a [virtual machine node](vm-node.md) in the `strict`
+    profile instead. See [Security](security.md#single-host-machine-shared-with-other-services).
 
 ```
 one machine

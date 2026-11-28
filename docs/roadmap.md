@@ -126,7 +126,6 @@ Done. Checked on the dev stack from an empty database, in a browser:
 
 | Item | Replaces | Notes |
 |---|---|---|
-| KVM virtual machine node (`strict`) for desktop sessions | | |
 | gVisor in `single-host` | runc with `ALLOW_RUNC=true` | Waits for gVisor to run under a rootless daemon ([google/gvisor#12575](https://github.com/google/gvisor/issues/12575)) |
 | Docker endpoint over SSH or TLS | `unix://` or `tcp://` only | |
 | Subdomain routing in the gateway | Path routing only | Needs wildcard DNS and TLS; see [Public exposure](exposure.md) |
@@ -260,3 +259,7 @@ Done. Checked on the dev stack from an empty database, in a browser:
   Debian base, pinned by digest. CI checks it with `scripts/check-image.sh --kind desktop` and
   publishes it as `tryout-example-desktop-hello`; the dev stack serves it instead of `webtop`,
   and [Packaging a project](packaging.md) follows it.
+- **M5:** a guide for a node in a KVM virtual machine (`strict`): the VM's settings, a firewall
+  on the hypervisor, and runc inside the VM for desktops without GPU, with the VM as the
+  boundary (`ALLOW_RUNC=true`, no new profile). Examples for Proxmox VE and libvirt. See
+  [Virtual machine node](vm-node.md).

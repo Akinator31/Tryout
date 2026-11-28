@@ -99,6 +99,23 @@ not a code fork.
 - **If a session escapes**, the attacker gets a disposable machine. Reinstall it.
 - **Residual risk**: lateral movement if the network is not segmented; resource exhaustion.
 
+#### Virtual machine node
+
+A `strict` node can be a VM on a hypervisor that runs other things (`docs/vm-node.md`). The VM
+is then the boundary: a session that escapes its container gets the VM, not the host, and a
+firewall on the hypervisor, out of the VM's reach, keeps it off the LAN and the hypervisor.
+
+- **gVisor in the VM** (the default): sessions are isolated from each other as on any `strict`
+  node.
+- **runc in the VM** (`ALLOW_RUNC=true`, for desktops without GPU, at about half the CPU of
+  gVisor): one kernel flaw is enough to leave a container, and every session of the VM shares
+  that kernel. An escaped session controls the VM's Docker daemon, so the other sessions, their
+  screens and what their visitors type, the node's certificate and its registry token. The guide
+  advises a runc VM for projects of the same, low trust, and a gVisor VM for the rest, each its
+  own node.
+- **The agent cannot check** that it runs in a dedicated VM: `strict` with `ALLOW_RUNC=true` is
+  the operator's statement that the VM is the boundary.
+
 ### `single-host`: machine shared with other services
 
 - **Assumes**: the machine also runs important services, and keeps no secret in files every
@@ -126,8 +143,8 @@ not a code fork.
   its registry token. The egress filter keeps it off the host's services, the LAN and the
   metadata endpoints. Reaching root takes a second, local privilege escalation flaw.
 - **Residual risk**: with runc, a single kernel flaw is enough to leave the container. For a
-  host whose other services are valuable, run sessions in a virtual machine node in the
-  `strict` profile instead.
+  host whose other services are valuable, run sessions in a
+  [virtual machine node](#virtual-machine-node) in the `strict` profile instead.
 
 ### `dev`: local development
 
@@ -140,11 +157,12 @@ Internet.
 |---|---|---|
 | `runc` | Shared host kernel; only the surface filtered by seccomp and AppArmor protects it. | Baseline. |
 | `runsc` (gVisor) | The container talks to a kernel reimplemented in user space. The host kernel is reached only through a small, filtered set of calls. | Negligible for terminals. **2 to 2.5× more CPU** for a software-encoded desktop session (see the Performance page, `docs/performance.md`). |
-| VM (KVM, Kata) | Dedicated kernel. | A few hundred MB of RAM; low CPU cost for video encoding. |
+| runc in a dedicated VM (KVM) | The VM's kernel is shared by its sessions; the hypervisor protects the host and the rest of the network. | Memory set aside for the VM; about the CPU cost of runc. |
 
 On a small node, desktop sessions force a choice between gVisor (fewer sessions), runc (weaker
-isolation) and a VM node (memory). Sysbox is not offered: an analysis reports that it greatly
-increases the reachable kernel attack surface.
+isolation) and runc in a VM node (memory, and no isolation between the VM's sessions beyond
+runc's). A VM per session (Kata, Firecracker) is neither documented nor tested. Sysbox is not
+offered: an analysis reports that it greatly increases the reachable kernel attack surface.
 
 ## Deployment recommendations
 
@@ -234,5 +252,6 @@ through gVisor's nvproxy (see [GPU desktop sessions](gpu.md)).
 - **Resource-exhaustion denial of service** remains possible within the configured limits.
   Without egress, a session cannot be used as a relay or mine towards the outside, but it does
   use its CPU quota.
-- **CPU side channels** (Spectre and variants) between sessions sharing a host are not covered,
-  except with a VM node.
+- **CPU side channels** (Spectre and variants) between sessions sharing a host are not covered.
+  A VM node keeps its sessions apart from the host and from other VMs only to the extent of the
+  hypervisor's mitigations, never from each other.
