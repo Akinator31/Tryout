@@ -142,7 +142,7 @@ test("validate refuses a public_url that does not fit the routing its node repor
   const res = await call("/admin/api/config/validate", { method: "POST", body: { document } });
   assert.equal(res.status, 422);
   assert.deepEqual(res.body.problems, [
-    "node n1: the node's SESSION_DOMAIN is sbx.example: public_url must be scheme://{session}.sbx.example[:port]/",
+    "node n1: the node's SESSION_DOMAIN is sbx.example: public_url must be scheme://{session}.sbx.example[:port]/, with no path: the gateway serves sessions at the root",
     "node n2: the node routes by path (no SESSION_DOMAIN): public_url must put {session} in the path, such as https://node.example/s/{session}/",
     "node n3: the node routes by path (no SESSION_DOMAIN): public_url must put {session} in the path, such as https://node.example/s/{session}/",
   ]);

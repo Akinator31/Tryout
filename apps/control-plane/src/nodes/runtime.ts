@@ -4,6 +4,7 @@ import { request as httpRequest } from "node:http";
 import { request as httpsRequest } from "node:https";
 import { isIP } from "node:net";
 import { readCapped, type AgentClient } from "./agents.ts";
+import { parseListen } from "../config/values.ts";
 import type { Kind, NodeConfig, Settings } from "../config/config.ts";
 import type { SessionRef, SessionRuntime } from "../queue/queue.ts";
 
@@ -49,15 +50,14 @@ async function probeStatus(url: string, address: string | undefined, signal: Abo
 }
 
 /**
- * GETs `url` over a connection to `address` rather than to the URL's host,
+ * GETs `url` over a connection to `address` (checked by the settings) rather than to the URL's host,
  * keeping that host in the Host header and as the TLS server name, so the
  * gateway routes by it and its certificate is checked against it. fetch()
  * cannot: it drops a Host header set by the caller.
  */
 function getThrough(url: URL, address: string, signal: AbortSignal): Promise<number> {
-  const colon = address.lastIndexOf(":");
-  const host = address.slice(0, colon).replace(/^\[(.*)\]$/, "$1");
-  const port = Number(address.slice(colon + 1));
+  const { host, port } = parseListen(address)!;
+  const serverName = url.hostname.replace(/^\[(.*)\]$/, "$1");
   const request = url.protocol === "https:" ? httpsRequest : httpRequest;
 
   return new Promise((resolve, reject) => {
@@ -67,7 +67,7 @@ function getThrough(url: URL, address: string, signal: AbortSignal): Promise<num
         port,
         path: url.pathname + url.search,
         headers: { host: url.host },
-        ...(isIP(url.hostname) ? {} : { servername: url.hostname }),
+        ...(isIP(serverName) ? {} : { servername: serverName }),
         signal,
       },
       (res) => {

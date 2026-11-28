@@ -41,7 +41,7 @@ func (g *Gateway) sessionFromHost(host string) (string, bool) {
 	host = strings.ToLower(withoutPort(host))
 
 	id, ok := strings.CutSuffix(host, "."+g.sessionDomain)
-	if !ok || !pathRe.MatchString("/s/"+id) {
+	if !ok || !idRe.MatchString(id) {
 		return "", false
 	}
 	return id, true

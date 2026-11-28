@@ -11,19 +11,23 @@ function sessionDomain(report: HealthReport): string {
   return typeof report.session_domain === "string" ? report.session_domain.toLowerCase() : "";
 }
 
-/** The host of a URL template, lowercase and without its port; `{session}` stays as written. */
-function templateHost(template: string): string {
-  const authority = template.split("://")[1].split("/")[0].toLowerCase();
-  return authority.replace(/:\d+$/, "");
+/** The host of a URL template (lowercase, without its port) and its path; `{session}` stays as written. */
+function templateParts(template: string): { host: string; path: string } {
+  const rest = template.split("://")[1];
+  const slash = rest.indexOf("/");
+  const authority = slash < 0 ? rest : rest.slice(0, slash);
+  const path = slash < 0 ? "/" : rest.slice(slash).split(/[?#]/)[0];
+
+  return { host: authority.toLowerCase().replace(/:\d+$/, ""), path };
 }
 
 /** Why `node`'s public_url does not fit the routing its agent reports; undefined when it does. */
 export function routingMismatch(node: NodeConfig, report: HealthReport): string | undefined {
   const domain = sessionDomain(report);
-  const host = templateHost(node.public_url);
+  const { host, path } = templateParts(node.public_url);
 
-  if (domain && host !== `{session}.${domain}`) {
-    return `the node's SESSION_DOMAIN is ${domain}: public_url must be scheme://{session}.${domain}[:port]/`;
+  if (domain && (host !== `{session}.${domain}` || path !== "/")) {
+    return `the node's SESSION_DOMAIN is ${domain}: public_url must be scheme://{session}.${domain}[:port]/, with no path: the gateway serves sessions at the root`;
   }
   if (!domain && host.includes("{session}")) {
     return "the node routes by path (no SESSION_DOMAIN): public_url must put {session} in the path, such as https://node.example/s/{session}/";

@@ -20,11 +20,13 @@ test("a subdomain URL fits a node whose SESSION_DOMAIN is its host after {sessio
   const report = { session_domain: "sbx.example" };
   assert.equal(routingMismatch(node("https://{session}.sbx.example/"), report), undefined);
   assert.equal(routingMismatch(node("http://{session}.SBX.example:8081/"), report), undefined);
+  assert.equal(routingMismatch(node("https://{session}.sbx.example"), report), undefined);
+  assert.equal(routingMismatch(node("https://{session}.sbx.example/?lang=fr"), report), undefined);
 });
 
 test("a subdomain node refuses a path URL or another domain", () => {
   const report = { session_domain: "sbx.example" };
-  for (const url of ["https://sbx.example/s/{session}/", "https://{session}.other.example/", "https://x.{session}.sbx.example/"]) {
+  for (const url of ["https://sbx.example/s/{session}/", "https://{session}.other.example/", "https://x.{session}.sbx.example/", "https://{session}.sbx.example/s/{session}/"]) {
     assert.match(routingMismatch(node(url), report) ?? "", /SESSION_DOMAIN is sbx\.example/, url);
   }
 });

@@ -6,7 +6,7 @@ import { isIP } from "node:net";
 import { ConfigError, createProblems, reportSchemaErrors, type Report } from "./report.ts";
 import { validateSettingsDocument } from "./schema.ts";
 import { assetHash, assetLogos, loadTheme, type LogoReader } from "./theme.ts";
-import { isObject, parseDuration } from "./values.ts";
+import { isObject, parseDuration, parseListen } from "./values.ts";
 import type { Limits, NodeConfig, ProjectConfig, Settings } from "./config.ts";
 import type { GpuReport } from "../nodes/health.ts";
 import { FORGET_ENDED_MS } from "../queue/timing.ts";
@@ -120,8 +120,7 @@ function checkProbeAddresses(nodes: Record<string, NodeConfig>, report: Report):
   for (const [name, n] of Object.entries(nodes)) {
     if (!isObject(n) || typeof n.probe_address !== "string") continue;
 
-    const port = Number(n.probe_address.slice(n.probe_address.lastIndexOf(":") + 1));
-    if (!(port >= 1 && port <= 65535)) report(["nodes", name, "probe_address"], "the port must be between 1 and 65535");
+    if (!parseListen(n.probe_address)) report(["nodes", name, "probe_address"], "the port must be between 1 and 65535");
   }
 }
 

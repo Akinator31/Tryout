@@ -30,6 +30,9 @@ import (
 // rest of the path.
 var pathRe = regexp.MustCompile(`^/s/([a-z0-9]{26})(/.*)?$`)
 
+// idRe matches a session id, as in pathRe or the first label of a session host.
+var idRe = regexp.MustCompile(`^[a-z0-9]{26}$`)
+
 // entry is a session's live proxy.
 type entry struct {
 	proxy *httputil.ReverseProxy
@@ -173,7 +176,7 @@ func (g *Gateway) buildRouteTable(rs []routes.Route) map[string]entry {
 
 	next := make(map[string]entry, len(rs))
 	for _, rt := range rs {
-		if !pathRe.MatchString("/s/" + rt.ID) {
+		if !idRe.MatchString(rt.ID) {
 			continue
 		}
 		if old, ok := g.routes[rt.ID]; ok {

@@ -82,7 +82,8 @@ serving it as well would put sessions on a shared origin again. Anything but
 `/healthz` answers on any other host, such as the bare domain, and belongs to the session on a
 session host.
 
-The control plane checks the node's `public_url` against the `session_domain` its agent reports:
+The control plane checks the node's `public_url` (host `{session}.<SESSION_DOMAIN>`, no path)
+against the `session_domain` its agent reports:
 a node whose `public_url` does not match is down, with the reason in the admin's Nodes page and
 the logs, and the settings dry run refuses it.
 

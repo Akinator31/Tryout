@@ -140,8 +140,11 @@ function noteOf(body: Record<string, unknown>): string | undefined {
   throw new Refusal(400, "note must be a string");
 }
 
+/** A node probed by the dry run: its agent's report, or a warning saying why it did not answer. */
+type Probe = { report: HealthReport } | { warning: string };
+
 /** One problem per node that answered with a routing its public_url does not fit (see nodes/routing.ts). */
-function routingProblems(nodes: Record<string, NodeConfig>, probes: Map<string, { report: HealthReport } | { warning: string }>): string[] {
+function routingProblems(nodes: Record<string, NodeConfig>, probes: Map<string, Probe>): string[] {
   return [...probes].flatMap(([name, probe]) => {
     const mismatch = "report" in probe ? routingMismatch(nodes[name], probe.report) : undefined;
     return mismatch ? [`node ${name}: ${mismatch}`] : [];
@@ -168,7 +171,7 @@ export function settingsRoutes({ store, probeNode, nodeNames, health, tickets, p
    * otherwise a warning. The admin's Test connection reads the warning's
    * wording (apps/admin/src/nodes.ts).
    */
-  async function reachability(name: string, node: NodeConfig): Promise<{ report: HealthReport } | { warning: string }> {
+  async function reachability(name: string, node: NodeConfig): Promise<Probe> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(new Error(`no answer within ${probeTimeoutMs / 1000} s`)), probeTimeoutMs);
 
