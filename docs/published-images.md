@@ -71,4 +71,4 @@ visibility. After the first publication, and after making a repository public, o
 package's settings on GitHub (**Packages → Package settings → Change visibility**) and check that
 it is public. A private package needs a registry login on the node to pull the node and control
 plane images, and `REGISTRY_AUTH_FILE` on the agent for a project image such as
-`tryout-example-cli-hello` (see [Project images](project-images.md#private-images)).
+`tryout-example-cli-hello` or `tryout-example-desktop-hello` (see [Project images](project-images.md#private-images)).

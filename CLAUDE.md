@@ -95,7 +95,8 @@ deploy/               compose.dev.yaml, tryout.dev.yaml, .env.example (dev); nod
                       filter, its unit, cgroup delegation, docs/single-host.md)
 schema/               tryout.schema.json (source of truth) + testdata/ fixtures shared by TS and Go
 examples/cli-hello/   sample terminal project (its program only; the agent's ttyd serves it)
-examples/desktop-hello/ sample desktop project (Mousepad on the LinuxServer Selkies Debian base)
+examples/desktop-hello/
+                      sample desktop project (Mousepad on the LinuxServer Selkies Debian base)
 scripts/              e2e/ (cli, metrics, admin, queue, sse, mtls, limits, reattach, gpu .ts; deploy.sh),
                       check-image.sh, feasibility-node.sh, sync-schema.sh, subset-fonts.sh
 docs/                 Zensical documentation (English)
