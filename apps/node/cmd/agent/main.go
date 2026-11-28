@@ -30,6 +30,11 @@ func main() {
 	if cfg.gatewayToken == "" {
 		fatal("GATEWAY_TOKEN required")
 	}
+	domain, err := routes.ParseSessionDomain(cfg.agent.SessionDomain)
+	if err != nil {
+		fatal("refusing to start", "err", err)
+	}
+	cfg.agent.SessionDomain = domain
 
 	tlsCfg, certs, err := serverTLS(cfg, time.Now())
 	if err != nil {
@@ -59,7 +64,7 @@ func main() {
 	go warnExpiryForever(certs)
 
 	srv := &http.Server{Addr: cfg.listen, Handler: a.Handler(), TLSConfig: tlsCfg, ReadHeaderTimeout: 10 * time.Second}
-	slog.Info("agent listening (mutual TLS)", "addr", cfg.listen, "version", version.Version, "profile", cfg.agent.Profile, "default_runtime", a.DefaultRuntime())
+	slog.Info("agent listening (mutual TLS)", "addr", cfg.listen, "version", version.Version, "profile", cfg.agent.Profile, "default_runtime", a.DefaultRuntime(), "session_domain", domain)
 	if err := srv.ListenAndServeTLS("", ""); err != nil {
 		fatal("server", "err", err)
 	}

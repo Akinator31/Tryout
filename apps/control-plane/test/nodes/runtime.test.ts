@@ -38,19 +38,21 @@ test("a template with a query keeps it and probes below the session's path", () 
   assert.equal(readinessUrl(n, "desktop", "abc"), "http://gateway:8080/s/abc/api/websockets?k=v");
 });
 
-/** A gateway that answers 502 on the Selkies path `backendDownFor` times, then 204; it records every path. */
+/** A gateway that answers 502 on the Selkies path `backendDownFor` times, then 204; it records every path and Host. */
 async function fakeGateway(backendDownFor: number) {
   const paths: string[] = [];
+  const hosts: string[] = [];
   let down = backendDownFor;
   const server = createServer((req, res) => {
     paths.push(req.url ?? "");
+    hosts.push(req.headers.host ?? "");
     const backend = req.url?.endsWith("/api/websockets");
     res.writeHead(backend && down-- > 0 ? 502 : backend ? 204 : 200).end();
   });
 
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const { port } = server.address() as AddressInfo;
-  return { paths, port, close: () => server.close() };
+  return { paths, hosts, port, close: () => server.close() };
 }
 
 /** An agent client that accepts every call. */
@@ -93,6 +95,25 @@ test("a GPU project asks the agent for a GPU", async () => {
     await agentRuntime(() => settings, () => agent).start({ sessionId: "abc", project: "game", node: "local" }, AbortSignal.timeout(10_000));
 
     assert.equal((bodies[0] as { gpu?: boolean }).gpu, true);
+  } finally {
+    gateway.close();
+  }
+});
+
+test("a node with probe_address is probed there, with the session's host", async () => {
+  const gateway = await fakeGateway(1);
+  try {
+    const sub = { ...node, public_url: "http://{session}.sbx.test:8081/", probe_address: `127.0.0.1:${gateway.port}` };
+    const settings = {
+      nodes: { sub },
+      projects: { desk: { image: "desk", kind: "desktop", port: 3000, max_age_s: 60 } as ProjectConfig },
+    } as unknown as Settings;
+
+    const { url } = await agentRuntime(() => settings, () => fakeAgent).start({ sessionId: "abc", project: "desk", node: "sub" }, AbortSignal.timeout(10_000));
+
+    assert.equal(url, "http://abc.sbx.test:8081/");
+    assert.deepEqual(gateway.paths, ["/api/websockets", "/api/websockets"]);
+    assert.deepEqual(gateway.hosts, ["abc.sbx.test:8081", "abc.sbx.test:8081"]);
   } finally {
     gateway.close();
   }

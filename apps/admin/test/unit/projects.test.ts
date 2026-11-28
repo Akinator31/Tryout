@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { NodeView, Session } from "../../src/model.ts";
-import { agentLine, checkNodeForm, connectionResult, downLine, newNodeForm, nodeFromForm, nodeState, nodeUsers } from "../../src/nodes.ts";
+import { agentLine, checkNodeForm, connectionResult, downLine, newNodeForm, nodeFromForm, nodeState, nodeUsers, routingLine } from "../../src/nodes.ts";
 import {
   checkProjectForm,
   durationSeconds,
@@ -210,17 +210,24 @@ test("a node's state and lines come from its last check", () => {
   assert.deepEqual(nodeUsers(DOC, "local"), ["cli-hello", "webtop"]);
 });
 
+test("a node's routing line says what its agent reports", () => {
+  assert.equal(routingLine(VIEW), null);
+  assert.equal(routingLine({ ...VIEW, agent: { session_domain: "" } }), "Routes by path: /s/<id>/.");
+  assert.equal(routingLine({ ...VIEW, agent: { session_domain: "sbx.example.org" } }), "Routes by subdomain: <id>.sbx.example.org.");
+});
+
 test("the node form refuses what the schema refuses and leaves optional fields out", () => {
   const valid = { ...newNodeForm(), name: "pi6", agentUrl: "https://10.0.50.11:7000", publicUrl: "https://sbx.example.dev/s/{session}/" };
 
   assert.deepEqual(checkNodeForm(valid, { taken: ["local"], isNew: true }), {});
-  assert.deepEqual(nodeFromForm(valid), { agent_url: "https://10.0.50.11:7000", server_name: undefined, public_url: "https://sbx.example.dev/s/{session}/", probe_url: undefined, max_sessions: 4 });
+  assert.deepEqual(nodeFromForm(valid), { agent_url: "https://10.0.50.11:7000", server_name: undefined, public_url: "https://sbx.example.dev/s/{session}/", probe_url: undefined, probe_address: undefined, max_sessions: 4 });
 
   const problems = checkNodeForm(
-    { name: "local", agentUrl: "https://agent:7000/v1", serverName: "10.0.0.1", publicUrl: "https://sbx.example.dev/s/", probeUrl: "ftp://{session}", maxSessions: "0" },
+    { name: "local", agentUrl: "https://agent:7000/v1", serverName: "10.0.0.1", publicUrl: "https://sbx.example.dev/s/", probeUrl: "ftp://{session}", probeAddress: "gateway:99999", maxSessions: "0" },
     { taken: ["local"], isNew: true },
   );
-  assert.deepEqual(Object.keys(problems).sort(), ["agentUrl", "maxSessions", "name", "probeUrl", "publicUrl", "serverName"]);
+  assert.deepEqual(Object.keys(problems).sort(), ["agentUrl", "maxSessions", "name", "probeAddress", "probeUrl", "publicUrl", "serverName"]);
+  assert.deepEqual(checkNodeForm({ ...valid, probeAddress: "gateway-sub:8080" }, { taken: [], isNew: true }), {});
   assert.equal(checkNodeForm({ ...valid, serverName: "300.1.1.1" }, { taken: [], isNew: true }).serverName, undefined, "not an IP address, as for net.isIP");
 });
 

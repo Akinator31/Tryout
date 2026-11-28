@@ -435,6 +435,14 @@ test("server_name must be a DNS name", () => {
   assert.match(problems(base, { NODE_NAME: "bad_name" })[0], /^\/nodes\/n1\/server_name \(line 6\): must match pattern/);
 });
 
+test("probe_address is host:port with a valid port", () => {
+  const withAddress = (a: string) => base.replace("    max_sessions: 4\n", `    max_sessions: 4\n    probe_address: "${a}"\n`);
+  assert.doesNotThrow(() => parseConfig(withAddress("gateway-sub:8080"), opts));
+  assert.doesNotThrow(() => parseConfig(withAddress("[fd00::1]:8080"), opts));
+  assert.deepEqual(problems(withAddress("gateway:70000")), ["/nodes/n1/probe_address (line 9): the port must be between 1 and 65535"]);
+  assert.match(problems(withAddress("http://gateway:8080"))[0], /^\/nodes\/n1\/probe_address \(line 9\): must match pattern/);
+});
+
 // ---------- theme and project titles ----------
 
 /** `base` with a theme block; logo files are written next to the PKI, the configuration's directory. */

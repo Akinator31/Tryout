@@ -41,6 +41,13 @@ export function agentLine(view: NodeView): string | null {
   return parts.length ? `${parts.join(", ")}.` : null;
 }
 
+/** How the node's gateway routes, as its agent said; null for an agent that does not say. */
+export function routingLine(view: NodeView): string | null {
+  const domain = view.agent?.session_domain;
+  if (domain === undefined) return null;
+  return domain ? N.details.bySubdomain(domain) : N.details.byPath;
+}
+
 /** Why a node is down and since when, with the projects that wait for it. */
 export function downLine(view: NodeView, users: string[], now: number): string {
   const checked = view.checked_at === null ? "" : ` ${N.details.checked(ago(view.checked_at, now))}`;
@@ -55,11 +62,12 @@ export interface NodeForm {
   serverName: string;
   publicUrl: string;
   probeUrl: string;
+  probeAddress: string;
   maxSessions: string;
 }
 
 /** The form of a new node. */
-export const newNodeForm = (): NodeForm => ({ name: "", agentUrl: "", serverName: "", publicUrl: "", probeUrl: "", maxSessions: "4" });
+export const newNodeForm = (): NodeForm => ({ name: "", agentUrl: "", serverName: "", publicUrl: "", probeUrl: "", probeAddress: "", maxSessions: "4" });
 
 /** The form of an existing node. */
 export function nodeForm(name: string, n: NodeSettings): NodeForm {
@@ -69,12 +77,20 @@ export function nodeForm(name: string, n: NodeSettings): NodeForm {
     serverName: n.server_name ?? "",
     publicUrl: n.public_url,
     probeUrl: n.probe_url ?? "",
+    probeAddress: n.probe_address ?? "",
     maxSessions: String(n.max_sessions),
   };
 }
 
 const DNS_NAME = /^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$/;
 const SESSION_URL = /^https?:\/\/[^\s]*\{session\}/;
+const HOST_PORT = /^(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?):(\d{1,5})$/;
+
+/** Whether `s` is host:port with a port the control plane accepts, as for probe_address. */
+function isHostPort(s: string): boolean {
+  const port = Number(HOST_PORT.exec(s)?.[3]);
+  return port >= 1 && port <= 65535;
+}
 
 /** Whether `s` is an IPv4 address, which belongs in the certificate rather than in server_name. */
 function isIPv4(s: string): boolean {
@@ -99,6 +115,7 @@ export function checkNodeForm(form: NodeForm, ctx: { taken: string[]; isNew: boo
 
   if (!SESSION_URL.test(form.publicUrl.trim())) problems.publicUrl = P.sessionUrl;
   if (form.probeUrl.trim() && !SESSION_URL.test(form.probeUrl.trim())) problems.probeUrl = P.sessionUrl;
+  if (form.probeAddress.trim() && !isHostPort(form.probeAddress.trim())) problems.probeAddress = P.hostPort;
 
   const max = parseWhole(form.maxSessions);
   if (max === undefined || max < 1) problems.maxSessions = P.atLeastOne;
@@ -112,6 +129,7 @@ export function nodeFromForm(form: NodeForm): NodeSettings {
     server_name: form.serverName.trim() || undefined,
     public_url: form.publicUrl.trim(),
     probe_url: form.probeUrl.trim() || undefined,
+    probe_address: form.probeAddress.trim() || undefined,
     max_sessions: parseWhole(form.maxSessions)!,
   };
 }

@@ -17,6 +17,7 @@ import { agentAddress, createConfigStore, SeedConflictError, seedSettings, type 
 import { pgDb } from "./db/db.ts";
 import { applyTheme, loadEmbed, type EmbedBundle } from "./public/embed.ts";
 import { createNodeHealth } from "./nodes/health.ts";
+import { checkRouting } from "./nodes/routing.ts";
 import { createHandler, json } from "./public/http.ts";
 import { log } from "./log.ts";
 import { createQueue } from "./queue/queue.ts";
@@ -142,7 +143,9 @@ const current = () => settings;
 const nodeNames = () => nodeList;
 
 const agents = agentPool(bootstrap.agent_tls);
-const health = createNodeHealth({ nodes: nodeNames, check: (node, signal) => checkHealth(agents.get(node), signal), log });
+/** A node is up when its agent answers and its public_url fits the routing the agent reports. */
+const checkNode = async (node: string, signal: AbortSignal) => checkRouting(settings.nodes[node], await checkHealth(agents.get(node), signal));
+const health = createNodeHealth({ nodes: nodeNames, check: checkNode, log });
 const metrics = controlPlaneMetrics();
 const queue = await createQueue({
   db,

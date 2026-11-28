@@ -33,6 +33,8 @@ export interface NodeConfig {
   public_url: string;
   /** URL template reachable from the control plane; defaults to public_url. */
   probe_url?: string;
+  /** host:port the readiness probe connects to, keeping the probed URL's host for Host and TLS. */
+  probe_address?: string;
   max_sessions: number;
 }
 

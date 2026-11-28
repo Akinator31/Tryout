@@ -1,6 +1,13 @@
 # Local, single-machine stack (profile dev). NOT a production layout:
 # in production the agent+gateway run on the sandbox node and the control
 # plane elsewhere (e.g. Dokploy). Run from the repo root: docker compose -f deploy/compose.dev.yaml up --build
+#
+# A second node that routes by subdomain (node local-sub: agent-sub, gateway-sub,
+# SESSION_DOMAIN=localhost) sits behind the "subdomain" profile. It shares the Docker daemon,
+# and each agent manages every session container of its daemon, so never run it alongside
+# the first node's agent:
+#   docker compose -f deploy/compose.dev.yaml stop agent
+#   docker compose -f deploy/compose.dev.yaml --profile subdomain up -d --build agent-sub gateway-sub
 name: tryout-dev
 
 services:
@@ -17,6 +24,18 @@ services:
   pki-node:
     build: ../apps/node
     command: ["tryout-certs", "node", "local", "--san", "agent", "--san", "localhost", "--san", "127.0.0.1",
+              "--dir", "/pki", "--if-missing", "--owner", "${AGENT_USER:-0}:0"]
+    user: "0"
+    volumes: [pki:/pki]
+    network_mode: none
+    depends_on:
+      pki-ca: { condition: service_completed_successfully }
+
+  # One-shot: the certificate of the subdomain node's agent, named agent-sub.
+  pki-node-sub:
+    profiles: [subdomain]
+    build: ../apps/node
+    command: ["tryout-certs", "node", "local-sub", "--san", "agent-sub",
               "--dir", "/pki", "--if-missing", "--owner", "${AGENT_USER:-0}:0"]
     user: "0"
     volumes: [pki:/pki]
@@ -80,6 +99,54 @@ services:
     networks: [control]
     restart: unless-stopped
 
+  # The subdomain node (profile "subdomain"): sessions at http://<id>.localhost:8081/, which
+  # browsers resolve to the loopback. Stop "agent" before starting it (see the top of this file).
+  agent-sub:
+    profiles: [subdomain]
+    build: ../apps/node
+    command: ["tryout-agent"]
+    environment:
+      TTYD_IMAGE: ${TTYD_IMAGE:-tryout/ttyd:dev}
+      DOCKER_HOST: unix:///var/run/docker.sock
+      NODE_PROFILE: ${NODE_PROFILE:-dev}
+      DEFAULT_RUNTIME: ${DEFAULT_RUNTIME:-runsc}
+      ALLOW_RUNC: ${ALLOW_RUNC:-false}
+      AGENT_TLS_CERT: /pki/tls.crt
+      AGENT_TLS_KEY: /pki/tls.key
+      AGENT_TLS_CLIENT_CA: /pki/ca.crt
+      GATEWAY_TOKEN: ${GATEWAY_TOKEN:?set in .env}
+      GATEWAY_CONTAINER: tryout-gateway-sub
+      GATEWAY_ADMIN_SOCKET: unix:///run/tryout/gateway.sock
+      SESSION_DOMAIN: localhost
+      MAX_SESSIONS: "6"
+    volumes:
+      - ${DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock
+      - gateway-sub-admin:/run/tryout
+      - { type: volume, source: pki, target: /pki, read_only: true, volume: { subpath: nodes/local-sub } }
+    depends_on:
+      pki-node-sub: { condition: service_completed_successfully }
+      ttyd: { condition: service_completed_successfully }
+    user: "${AGENT_USER:-0}"
+    group_add: ["${DOCKER_GID:-0}"]
+    networks: [control]
+    restart: unless-stopped
+
+  gateway-sub:
+    profiles: [subdomain]
+    build: ../apps/node
+    container_name: tryout-gateway-sub
+    command: ["tryout-gateway"]
+    environment:
+      GATEWAY_TOKEN: ${GATEWAY_TOKEN:?set in .env}
+      FRAME_ANCESTORS: ${FRAME_ANCESTORS:-http://localhost:3000 http://localhost:9090}
+      ADMIN_SOCKET: unix:///run/tryout/gateway.sock
+      SESSION_DOMAIN: localhost
+    volumes:
+      - gateway-sub-admin:/run/tryout
+    ports: ["8081:8080"]
+    networks: [control]
+    restart: unless-stopped
+
   control-plane:
     build: { context: .., dockerfile: apps/control-plane/Dockerfile }
     environment:
@@ -118,5 +185,6 @@ networks:
 
 volumes:
   gateway-admin: {}
+  gateway-sub-admin: {}
   pki: {}
   postgres: {}

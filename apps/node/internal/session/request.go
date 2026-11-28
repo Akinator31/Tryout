@@ -72,8 +72,9 @@ type Request struct {
 	Limits      Limits            `json:"limits"`
 	GPU         bool              `json:"gpu,omitempty"`
 
-	ttydImage  string   // Policy.TTYDImage, for a terminal with the agent's ttyd
-	gpuDevices []string // Policy.GPUDevices, for a session with gpu
+	ttydImage     string   // Policy.TTYDImage, for a terminal with the agent's ttyd
+	gpuDevices    []string // Policy.GPUDevices, for a session with gpu
+	sessionDomain string   // Policy.SessionDomain: the session is served at the root
 }
 
 // Policy is what the node allows, settled at startup from its profile and
@@ -86,6 +87,7 @@ type Policy struct {
 	MaxAge         time.Duration   // SESSION_MAX_AGE_CAP
 	TTYDImage      string          // TTYD_IMAGE: mounted into terminals with the agent's ttyd
 	GPUDevices     []string        // GPU_DEVICES: CDI device names given to GPU sessions
+	SessionDomain  string          // SESSION_DOMAIN: sessions served at the root of <id>.<domain>
 }
 
 // RuntimeAllowed is the node profile's runtime rule. Outside dev, only gVisor
@@ -130,7 +132,18 @@ func (r *Request) validate(p Policy) error {
 	}
 
 	r.applyDefaults(p.MaxAge)
+	r.sessionDomain = p.SessionDomain
 	return nil
+}
+
+// BasePath is the path the session's app is served under, without a trailing
+// slash: /s/<id> with path routing, empty when the node routes by host and
+// the app is served at the root.
+func (r Request) BasePath() string {
+	if r.sessionDomain != "" {
+		return ""
+	}
+	return "/s/" + r.ID
 }
 
 // checkShape checks the fields that name things or reach the container spec.

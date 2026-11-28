@@ -23,6 +23,8 @@
 #   --ttyd-image REF          ttyd image to mount; default $TTYD_IMAGE, else
 #                             ghcr.io/akinator31/tryout-ttyd:edge
 #   --strip-prefix            the project sets strip_prefix: true
+#   --root                    serve the session at the root, as on a node with SESSION_DOMAIN
+#                             (subdomain routing): no base path, SUBFOLDER=/
 #   --env KEY=VALUE           project environment variable; repeatable
 #   --runtime NAME            container runtime, such as runsc (default: the daemon's default)
 #   --timeout SECONDS         how long the image may take to answer; default 30 (terminal),
@@ -38,6 +40,7 @@ ttyd_image=${TTYD_IMAGE:-ghcr.io/akinator31/tryout-ttyd:edge}
 command=()
 port=
 strip_prefix=false
+root=false
 gpu=false
 runtime=
 timeout=
@@ -87,6 +90,7 @@ parse_args() {
         shift 2
         ;;
       --strip-prefix) strip_prefix=true; shift ;;
+      --root) root=true; shift ;;
       --own-server) own_server=true; shift ;;
       --gpu) gpu=true; shift ;;
       --) shift; command=("$@"); break ;;
@@ -97,6 +101,7 @@ parse_args() {
   done
 
   [ -n "$image" ] || usage
+  if [ "$root" = true ]; then base_path=; fi
   if [ "$kind" = terminal ] && [ -n "$port" ]; then own_server=true; fi
   case $kind in
     terminal) port=${port:-7681}; timeout=${timeout:-30} ;;
@@ -210,7 +215,8 @@ start_session() {
 }
 
 # add_ttyd adds to run_args what the agent does for its ttyd: the ttyd image mounted read-only
-# at /opt/tryout, ttyd as the entrypoint with the agent's main options, then the program: the
+# at /opt/tryout, ttyd as the entrypoint with the agent's main options (no base path with
+# --root), then the program: the
 # command given, else the image's entrypoint and command, one argument per line of inspect
 # (empty lines skipped: inspect ends with one).
 add_ttyd() {
@@ -227,9 +233,12 @@ add_ttyd() {
     fail "the image has no entrypoint or command: set the project's command (here: after --)"
   fi
 
+  local base=()
+  if [ -n "$base_path" ]; then base=(--base-path "$base_path"); fi
+
   run_args+=(--mount "type=image,source=$ttyd_image,target=/opt/tryout"
     --entrypoint /opt/tryout/ttyd "$image"
-    --writable --max-clients 1 --port 7681 --base-path "$base_path" -- "${program[@]}")
+    --writable --max-clients 1 --port 7681 ${base[@]+"${base[@]}"} -- "${program[@]}")
   echo "ok   runs in the agent's ttyd: ${program[*]}"
 }
 
@@ -251,7 +260,7 @@ add_kind_limits() {
 # variable, so they go in the agent's order of precedence: kind defaults, project variables,
 # then the variables the agent sets itself.
 add_environment() {
-  local kv defaults=() agent=(TRYOUT_SESSION_ID="$session_id" TRYOUT_BASE_PATH="$base_path")
+  local kv defaults=() agent=(TRYOUT_SESSION_ID="$session_id" TRYOUT_BASE_PATH="${base_path:-/}")
 
   case $kind in
     terminal) agent+=(HOME=/tmp) ;;
@@ -266,7 +275,8 @@ add_environment() {
   done
 }
 
-# probe_path is the path the gateway forwards to the container. A desktop is probed on the
+# probe_path is the path the gateway forwards to the container: below the base path, or the
+# root with --strip-prefix or --root (base_path is then empty). A desktop is probed on the
 # Selkies backend (api/websockets), which can start well after its web server; the control
 # plane probes the same path (apps/control-plane/src/nodes/runtime.ts): keep both in step.
 probe_path() {

@@ -5,7 +5,7 @@ browser ─► control plane (TypeScript)     queue, tickets, /embed/<project> p
               │ mutual TLS (the control plane calls the node, never the reverse)
               ▼
            node: agent (Go)               sole holder of the Docker socket
-                 gateway (Go)             public proxy /s/<id>/, NO Docker socket
+                 gateway (Go)             public proxy /s/<id>/ or <id>.<domain>, NO Docker socket
                    │ attached to each session's --internal network
                    ▼
                  session container        hardened, runtime runsc | runc, destroyed at the end
@@ -24,9 +24,10 @@ Sources live in `src/`, one folder per area; `test/` mirrors it.
 |---|---|
 | `queue/queue.ts` | **The core.** Interface: `join`, `poll`, `watch`, `release`, `tick`, `configure`, `stats`, `list`, `stop`. Behind it: per-project and per-node caps, GPU slots (`GPU_SESSIONS` from the node's health check), node health (no promotion to a node that is down), per-IP ticket limits, FIFO promotion, session start, heartbeat loss, maximum age, start timeout, change notifications (`LISTEN/NOTIFY`). State lives in Postgres. |
 | `queue/*.ts` | The queue's internals: table and migrations (`schema`), per-IP ticket limits (`limits`), stream watchers (`watchers`), delays (`timing`). |
-| `nodes/runtime.ts` | `SessionRuntime` adapter for real nodes: agent API over mutual TLS + readiness probe through the gateway. Tests use an in-memory adapter. |
+| `nodes/runtime.ts` | `SessionRuntime` adapter for real nodes: agent API over mutual TLS + readiness probe through the gateway (at `probe_address` when set). Tests use an in-memory adapter. |
 | `nodes/agents.ts` | One mutual TLS client per node of the active settings, shared by the runtime, the health check and the metrics relay; the agent's `/healthz` and `/metrics` calls, with size-capped answers. |
 | `nodes/health.ts` | Node health: checks every node's `/healthz` every 10 s and keeps the last result; the queue starts no session on a node that is not up, and no GPU session beyond the `GPU_SESSIONS` it reports. |
+| `nodes/routing.ts` | Whether a node's `public_url` matches the routing its agent reports (`session_domain`): a mismatch makes the node down and the dry run refuse it. |
 | `admin/http.ts` | The admin listener's routes: `/metrics` behind an optional bearer token, and the admin API under `/admin/api/` (login, logout, the signed-in account, accounts, and the routes of `admin/settings`), with its session cookie and same-origin checks. |
 | `admin/settings.ts` | The admin API's settings routes: the active document, the dry run with node reachability, revisions and rollback, logos and the nodes' health. |
 | `admin/sessions.ts` | The admin API's sessions routes: the live tickets, without session URLs or client addresses, and the operator's stop. |
@@ -182,13 +183,14 @@ What it does:
   the registry has an entry.
 - Checks that the image architecture matches the node.
 - Reports its health on `/healthz` (version, profile, default runtime, session count and cap,
-  GPU devices and use;
+  session domain, GPU devices and use;
   503 when its Docker daemon does not answer) and Prometheus metrics on `/metrics`, both on the
   same mutual TLS API: the node opens no other port.
 
 ### Gateway — `apps/node/internal/gateway`
 
-- HTTP and WebSocket reverse proxy: `/s/<id>/…` → the session's container.
+- HTTP and WebSocket reverse proxy: `/s/<id>/…` → the session's container, or
+  `<id>.<SESSION_DOMAIN>/…` on a node that routes by subdomain.
 - **Has no Docker socket**: if it is compromised, the attacker does not control Docker.
 - Receives its routes from the agent over a **shared unix socket**. A TCP port would be
   reachable from every session, since the gateway is attached to their networks.
@@ -206,7 +208,8 @@ What it does:
 4. The agent creates the network and the container, attaches the gateway, and publishes the
    route.
 5. The control plane probes the session through the gateway until it answers below 400, then
-   marks the ticket `active` with the public URL. A terminal is probed on its base path; a
+   marks the ticket `active` with the public URL. A terminal is probed on its base path (the root
+   on a subdomain node); a
    desktop on Selkies' WebSocket endpoint (`<base path>api/websockets`), since nginx serves the
    page well before the stream backend listens (about a minute later under gVisor), and a
    visitor sent in earlier would see "WebSocket disconnected".
@@ -234,7 +237,7 @@ runs the ttyd version, options and theme of its node's release.
 - **The image's program.** ttyd runs the image's `ENTRYPOINT` and `CMD`, as `docker run` would,
   or the project's `command`, after its own options and `--`. The container keeps the image's
   user, working directory and environment. ttyd's options are locked: writable, one client, the
-  session's base path, Tryout's colours and font.
+  session's base path (none on a subdomain node), Tryout's colours and font.
 - **An image that serves its own page** declares a `port` (with `ttyd: image`, or alone), and
   runs unchanged, like a desktop image. Without `ttyd`, the mode follows `port`: every terminal
   configured before the agent's ttyd has one, so stored revisions and their images keep working
@@ -303,13 +306,39 @@ files, so it does not depend on a particular PKI, tunnel or provider.
 
 ### Session URLs are capabilities
 
-Sessions are served under one path per session on one hostname per node. Free certificates
-often cover a single subdomain level, sessions run in a cross-site iframe where third-party
-cookies are blocked or partitioned, and per-session reverse proxy labels would add a refresh
-delay and tie Tryout to one proxy. Path routing works behind any tunnel or proxy, and the
-`public_url` template leaves room for subdomain routing later. Because every session of a node
-shares a browser origin, the gateway strips cookies and service worker headers (see
-[Security](security.md)).
+By default, sessions are served under one path per session on one hostname per node. Free
+certificates often cover a single subdomain level, sessions run in a cross-site iframe where
+third-party cookies are blocked or partitioned, and per-session reverse proxy labels would add a
+refresh delay and tie Tryout to one proxy. Path routing works behind any tunnel or proxy.
+Because every session of a node shares a browser origin, the gateway strips cookies and service
+worker headers (see [Security](security.md)).
+
+### Subdomain routing is the node's choice
+
+A node with `SESSION_DOMAIN` serves each session at the root of `<id>.<SESSION_DOMAIN>`
+([Public exposure](exposure.md#subdomain-routing)): each session gets its own origin, and
+applications that only work at the root of a host run unchanged, at the cost of wildcard DNS
+and a wildcard certificate.
+
+- **Node configuration, not a setting.** The agent and the gateway both read `SESSION_DOMAIN`:
+  the agent to give the session the root as base path (`SUBFOLDER=/`, ttyd without a base
+  path), the gateway to route by host. Both must agree with what the proxy in front of the node
+  does, which the control plane cannot change, so the control plane sends nothing new to the
+  agent. It checks instead: the agent reports `session_domain` on `/healthz`, and a node whose
+  `public_url` does not match is down, with the reason, and refused by the settings dry run.
+  A visitor never gets a URL that the gateway would answer with a 404.
+- **One mode per node.** A subdomain node refuses `/s/<id>/`: serving both would put every
+  session on one origin again for whoever uses the path. A deployment that needs both runs two
+  nodes.
+- **The same hardening.** Sibling session hosts remain the same site, so a session could still
+  set a cookie on the parent domain for its siblings; the gateway keeps stripping cookies and
+  service worker headers, and Tryout does not require the domain on the Public Suffix List.
+- **Probing through the gateway's address.** The control plane may not resolve the session
+  hosts, and it checks a new session before handing out its URL. `probe_address` names where to
+  connect while keeping the session's host for the `Host` header and TLS. The control plane
+  uses `node:http` for it, because `fetch` drops a `Host` header set by the caller.
+- **Strip prefix is a no-op** at the root, so a project keeps working when it moves to a
+  subdomain node.
 
 ### A fresh container per session
 
@@ -502,7 +531,7 @@ read their environment or flags and wire the packages of `internal/`:
 |---|---|
 | `session` | The node's security policy, with no Docker calls: a session request checked against the schema and the node profile, then turned into the hardened container, its environment and its labels |
 | `agent` | Everything that talks to Docker: the profile check, the session lifecycle, the reconcile loop, the private API and its metrics |
-| `gateway` | The public reverse proxy, its route table and the response hardening |
-| `routes` | The contract between the agent and the gateway: the route table and its push over the unix socket |
+| `gateway` | The public reverse proxy, its route table, routing by path or by host, and the response hardening |
+| `routes` | The contract between the agent and the gateway: the route table and its push over the unix socket, and `SESSION_DOMAIN`, which both read |
 | `dockerapi` | The minimal Docker Engine API client |
 | `pki`, `registryauth`, `logging`, `metrics`, `version` | Certificates, registry credentials, JSON logs, Prometheus text format, build version |

@@ -9,6 +9,7 @@ import { ConfigError, gpuWarnings, type NodeConfig, type SettingsDocument } from
 import { imageFormat } from "../config/theme.ts";
 import { NodeInUseError, RevisionConflictError, type ConfigStore, type Revision } from "../config/store.ts";
 import { parseGpu, type HealthReport, type NodeStatus } from "../nodes/health.ts";
+import { routingMismatch } from "../nodes/routing.ts";
 import type { ProjectStats } from "../queue/queue.ts";
 
 /** Live tickets of one node, by state. */
@@ -55,6 +56,7 @@ const REPORT_FIELDS: Record<string, (v: unknown) => boolean> = {
   runtimes: (v) => Array.isArray(v) && v.every((r) => typeof r === "string"),
   sessions: (v) => typeof v === "number",
   max_sessions: (v) => typeof v === "number",
+  session_domain: (v) => typeof v === "string",
   gpu: (v) => parseGpu(v) !== undefined,
 };
 
@@ -138,6 +140,14 @@ function noteOf(body: Record<string, unknown>): string | undefined {
   throw new Refusal(400, "note must be a string");
 }
 
+/** One problem per node that answered with a routing its public_url does not fit (see nodes/routing.ts). */
+function routingProblems(nodes: Record<string, NodeConfig>, probes: Map<string, { report: HealthReport } | { warning: string }>): string[] {
+  return [...probes].flatMap(([name, probe]) => {
+    const mismatch = "report" in probe ? routingMismatch(nodes[name], probe.report) : undefined;
+    return mismatch ? [`node ${name}: ${mismatch}`] : [];
+  });
+}
+
 /**
  * The settings routes, to mount on the admin handler:
  *
@@ -175,7 +185,8 @@ export function settingsRoutes({ store, probeNode, nodeNames, health, tickets, p
   /**
    * Runs the publication's checks on the body's document, then probes its
    * nodes together. An unreachable node is a warning: it may come up later.
-   * The nodes that answer tell whether the GPU projects fit (gpuWarnings).
+   * The nodes that answer tell whether the GPU projects fit (gpuWarnings),
+   * and refuse a public_url that does not fit their routing (routingProblems).
    * A node it would move while sessions run there is one more problem.
    */
   async function validate({ req }: SignedIn): Promise<Reply> {
@@ -191,6 +202,9 @@ export function settingsRoutes({ store, probeNode, nodeNames, health, tickets, p
       if (!probe || !("report" in probe)) return undefined;
       return parseGpu(probe.report.gpu) ?? null;
     };
+
+    const mismatches = routingProblems(settings.nodes, probes);
+    if (mismatches.length > 0) throw new Refusal(422, "invalid settings", { details: { problems: mismatches } });
 
     const unreachable = [...probes.values()].flatMap((p) => ("warning" in p ? [p.warning] : []));
     return { status: 200, body: { warnings: [...warnings, ...gpuWarnings(settings, gpuOf), ...unreachable] } };

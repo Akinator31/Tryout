@@ -1,6 +1,7 @@
 package session
 
 import (
+	"cmp"
 	"maps"
 	"slices"
 	"strings"
@@ -39,13 +40,14 @@ var desktopDefaults = map[string]string{
 
 // lockedEnv is set by the agent and can never be overridden by a project:
 // it carries the routing contract (the session's base path, SUBFOLDER for
-// Selkies) and, for desktops, desktopLockedEnv. Terminals get HOME=/tmp
-// because their root filesystem is read-only.
+// Selkies; "/" for both when the node routes by host) and, for desktops,
+// desktopLockedEnv. Terminals get HOME=/tmp because their root filesystem is
+// read-only.
 func lockedEnv(r Request) map[string]string {
-	base := "/s/" + r.ID
+	base := r.BasePath()
 	env := map[string]string{
 		"TRYOUT_SESSION_ID": r.ID,
-		"TRYOUT_BASE_PATH":  base,
+		"TRYOUT_BASE_PATH":  cmp.Or(base, "/"),
 	}
 
 	switch r.Kind {

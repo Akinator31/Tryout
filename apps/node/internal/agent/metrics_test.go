@@ -41,19 +41,20 @@ func serveAPI(a *Agent, path string) *httptest.ResponseRecorder {
 	return rec
 }
 
-// TestHealthz: a node whose daemon answers reports its version, policy and
-// load; a node whose daemon does not answers 503.
+// TestHealthz: a node whose daemon answers reports its version, policy,
+// routing and load; a node whose daemon does not answers 503.
 func TestHealthz(t *testing.T) {
 	a := testAgent("strict", false)
 	a.arch = "arm64"
 	a.maxSessions = 4
+	a.policy.SessionDomain = "sbx.example.org"
 	a.docker = fakeDockerClient(t, sessionsDocker(t, "hello/running", "hello/created"))
 
 	rec := serveAPI(a, "/healthz")
 	var got map[string]any
 	_ = json.Unmarshal(rec.Body.Bytes(), &got)
 
-	want := map[string]any{"ok": true, "version": "dev", "profile": "strict", "arch": "arm64", "default_runtime": "runsc", "sessions": 2.0, "max_sessions": 4.0}
+	want := map[string]any{"ok": true, "version": "dev", "profile": "strict", "arch": "arm64", "default_runtime": "runsc", "sessions": 2.0, "max_sessions": 4.0, "session_domain": "sbx.example.org"}
 	for k, v := range want {
 		if got[k] != v {
 			t.Errorf("%s = %v, want %v", k, got[k], v)

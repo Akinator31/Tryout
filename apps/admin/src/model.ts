@@ -69,6 +69,8 @@ export interface AgentReport {
   runtimes?: string[];
   sessions?: number;
   max_sessions?: number;
+  /** How the node's gateway routes: empty by path, else sessions at <id>.<session_domain>. Absent from older agents. */
+  session_domain?: string;
   /** Only on a node with GPU_DEVICES: its CDI devices, GPU_SESSIONS and the GPU sessions in use. */
   gpu?: { devices: string[]; sessions: number; in_use: number };
 }

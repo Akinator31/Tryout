@@ -42,6 +42,7 @@ type Config struct {
 	TTYDImage      string        // TTYD_IMAGE: the ttyd mounted into terminals
 	GPUDevices     []string      // GPU_DEVICES: CDI device names given to GPU sessions
 	GPUSessions    int           // GPU_SESSIONS: cap on concurrent GPU sessions
+	SessionDomain  string        // SESSION_DOMAIN: sessions served at <id>.<domain>, as by the gateway
 }
 
 // RouteTable is where the agent pushes the route table: the gateway's admin
@@ -85,6 +86,7 @@ func New(cfg Config, docker *dockerapi.Client, registry *registryauth.Store, gat
 			MaxAge:         cfg.MaxAge,
 			TTYDImage:      cfg.TTYDImage,
 			GPUDevices:     cfg.GPUDevices,
+			SessionDomain:  cfg.SessionDomain,
 		},
 		docker:      docker,
 		registry:    registry,

@@ -37,6 +37,7 @@ services:
       GPU_SESSIONS: ${GPU_SESSIONS:-}
       SESSION_MAX_AGE_CAP: ${SESSION_MAX_AGE_CAP:-2h}
       TTYD_IMAGE: ${TTYD_IMAGE:-}   # empty: the release's own, pinned by digest
+      SESSION_DOMAIN: ${SESSION_DOMAIN:-}   # empty: path routing; same value as the gateway's
     volumes:
       # The daemon that runs sessions; the gateway must run on the same daemon.
       - ${DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock
@@ -60,9 +61,10 @@ services:
       GATEWAY_TOKEN: ${GATEWAY_TOKEN:?set GATEWAY_TOKEN in .env}
       FRAME_ANCESTORS: ${FRAME_ANCESTORS:?set FRAME_ANCESTORS in .env}
       ADMIN_SOCKET: unix:///run/tryout/gateway.sock
+      SESSION_DOMAIN: ${SESSION_DOMAIN:-}
     volumes:
       - gateway-admin:/run/tryout   # admin API: shared with the agent only, never TCP
-    # Sessions, served under /s/<id>/. Put your reverse proxy or tunnel in front.
+    # Sessions, under /s/<id>/ or at <id>.<SESSION_DOMAIN>. Put your reverse proxy or tunnel in front.
     ports: ["${GATEWAY_PUBLISH:?set GATEWAY_PUBLISH in .env}:8080"]
 
 volumes:
