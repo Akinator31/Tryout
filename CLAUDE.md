@@ -158,6 +158,9 @@ vault with the original stack study (in French) and its sources.
     `scripts/check-image.sh --gpu`; manual `scripts/e2e/gpu.ts` (no GPU in CI). Sample desktop
     project `examples/desktop-hello` (Mousepad, `baseimage-selkies:debiantrixie` by digest),
     checked in CI by `scripts/check-image.sh --kind desktop`, served by the dev stack.
+    Virtual machine node guide (`docs/vm-node.md`): `strict` in a KVM VM, hypervisor firewall,
+    runc inside the VM for desktops without GPU (`ALLOW_RUNC=true`, no new profile); followed
+    by hand on Proxmox VE.
 
   Next: the rest of M5 (`docs/roadmap.md`).
 - CI publishes `tryout-ttyd` (first), `tryout-node`, `tryout-control-plane`,

@@ -29,7 +29,9 @@ browser ─► https://tryout.example.org             https://sbx.example.dev/s/
 This guide covers nodes in the `strict` profile: a machine or VM dedicated to sessions. The
 control plane may run on the same machine. For a machine shared with other services, the
 `single-host` profile runs the node on a dedicated rootless daemon: follow
-[Single-host node](single-host.md) for the node, and this guide for the rest.
+[Single-host node](single-host.md) for the node, and this guide for the rest. For a node in a
+VM on a hypervisor that runs other things, [Virtual machine node](vm-node.md) adds the VM's
+settings, a firewall on the hypervisor and the choice of runc for desktops.
 
 ## Requirements
 
