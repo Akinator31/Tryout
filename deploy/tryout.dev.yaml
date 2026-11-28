@@ -47,10 +47,10 @@ projects:
     kind: terminal
     max_sessions: 2
     max_age: 10m
-  webtop:
-    title: Webtop
+  desktop-hello:
+    title: Hello desktop
     node: local
-    image: lscr.io/linuxserver/webtop:latest
+    image: tryout-example/desktop-hello:dev
     kind: desktop
     port: 3000
     max_sessions: 1

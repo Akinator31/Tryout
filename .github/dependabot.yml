@@ -17,7 +17,7 @@ updates:
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
-    directories: [/apps/node, /apps/control-plane, /examples/cli-hello]
+    directories: [/apps/node, /apps/control-plane, /examples/cli-hello, /examples/desktop-hello]
     schedule: { interval: weekly }
     commit-message: { prefix: build }
     ignore:

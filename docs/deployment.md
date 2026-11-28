@@ -109,8 +109,8 @@ the kernel, or, for a rootless daemon, delegate it to the daemon's user (systemd
 If a project image is private, write its registry credentials to `registry/auth.json` next to
 `compose.yaml` (Docker creates an empty `registry/` otherwise) and set `REGISTRY_AUTH_FILE=/etc/tryout/registry/auth.json` in `.env`. The file
 format and the token to use are in [Project images](project-images.md#private-images). The
-sample project `ghcr.io/akinator31/tryout-example-cli-hello` needs it while the packages are
-private.
+sample projects `ghcr.io/akinator31/tryout-example-cli-hello` and `tryout-example-desktop-hello`
+need it while the packages are private.
 
 ### Network isolation
 

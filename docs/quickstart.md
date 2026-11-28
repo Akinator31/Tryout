@@ -15,6 +15,7 @@ Tryout for real visitors, follow [Production deployment](deployment.md).
 
 ```bash
 docker build -t tryout-example/cli-hello:dev examples/cli-hello
+docker build -t tryout-example/desktop-hello:dev examples/desktop-hello
 cp deploy/.env.example deploy/.env
 docker compose -f deploy/compose.dev.yaml up -d --build
 ```
@@ -30,7 +31,8 @@ opens an iframe to `/embed/<project>`.
 | agent | `127.0.0.1:7000` (mutual TLS) | creates and destroys sessions |
 | postgres | internal network only | control plane state (queue, sessions) |
 
-The `webtop` project downloads about 4 GB the first time.
+The demo serves two sample projects: `cli-hello`, a terminal, and `desktop-hello`, Mousepad on a
+streamed desktop. Building `desktop-hello` downloads its LinuxServer base image, about 900 MB.
 
 To open the admin interface at <http://localhost:9090/admin/>, create an account first; the
 password is asked without echo:

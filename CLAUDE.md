@@ -95,6 +95,8 @@ deploy/               compose.dev.yaml, tryout.dev.yaml, .env.example (dev); nod
                       filter, its unit, cgroup delegation, docs/single-host.md)
 schema/               tryout.schema.json (source of truth) + testdata/ fixtures shared by TS and Go
 examples/cli-hello/   sample terminal project (its program only; the agent's ttyd serves it)
+examples/desktop-hello/
+                      sample desktop project (Mousepad on the LinuxServer Selkies Debian base)
 scripts/              e2e/ (cli, metrics, admin, queue, sse, mtls, limits, reattach, gpu .ts; deploy.sh),
                       check-image.sh, feasibility-node.sh, sync-schema.sh, subset-fonts.sh
 docs/                 Zensical documentation (English)
@@ -153,11 +155,14 @@ vault with the original stack study (in French) and its sources.
     the project image, no Vulkan. Control plane side: the queue takes a GPU slot per GPU ticket
     (`tickets.gpu`) against the `GPU_SESSIONS` read from `/healthz` (`nodes/health.ts`
     `gpuSessions`); dry-run warnings (`gpuWarnings`); admin `gpu` switch and node GPU line;
-    `scripts/check-image.sh --gpu`; manual `scripts/e2e/gpu.ts` (no GPU in CI).
+    `scripts/check-image.sh --gpu`; manual `scripts/e2e/gpu.ts` (no GPU in CI). Sample desktop
+    project `examples/desktop-hello` (Mousepad, `baseimage-selkies:debiantrixie` by digest),
+    checked in CI by `scripts/check-image.sh --kind desktop`, served by the dev stack.
 
   Next: the rest of M5 (`docs/roadmap.md`).
-- CI publishes `tryout-ttyd` (first), `tryout-node`, `tryout-control-plane` and `tryout-example-cli-hello` to
-  `ghcr.io/<owner>/` (`edge`, `sha-*`, semver on `v*` tags) after all tests pass.
+- CI publishes `tryout-ttyd` (first), `tryout-node`, `tryout-control-plane`,
+  `tryout-example-cli-hello` and `tryout-example-desktop-hello` to `ghcr.io/<owner>/` (`edge`,
+  `sha-*`, semver on `v*` tags) after all tests pass.
 - Repository: <https://github.com/Akinator31/Tryout> (Go module
   `github.com/Akinator31/Tryout/apps/node`, docs at <https://akinator31.github.io/Tryout/>).
 - Queue state is in Postgres (`apps/control-plane/src/queue/queue.ts`), tested through its
@@ -204,6 +209,7 @@ shellcheck scripts/*.sh scripts/e2e/*.sh examples/*/*.sh
 zensical build --clean --strict      # or: zensical serve
 # Full local stack + end-to-end tests
 docker build -t tryout-example/cli-hello:dev examples/cli-hello
+docker build -t tryout-example/desktop-hello:dev examples/desktop-hello
 cp deploy/.env.example deploy/.env
 docker compose -f deploy/compose.dev.yaml up -d --build
 node scripts/e2e/cli.ts && node scripts/e2e/metrics.ts && node scripts/e2e/admin.ts && node scripts/e2e/queue.ts && node scripts/e2e/sse.ts && node scripts/e2e/mtls.ts \

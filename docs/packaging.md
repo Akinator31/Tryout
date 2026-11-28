@@ -138,10 +138,11 @@ docker run --rm -it --read-only --tmpfs /tmp --cap-drop ALL \
 
 The example packages Mousepad, a text editor, as a desktop streamed with Selkies. The base image
 is a LinuxServer Selkies image: it brings the desktop (X server, openbox), the stream and the nginx
-that serves it under the session's base path. You add the application and say what to start.
+that serves it under the session's base path. You add the application and say what to start. The
+files below are those of `examples/desktop-hello` in the Tryout repository.
 
 ```
-mousepad-desktop/
+desktop-hello/
 ├── Dockerfile
 └── tryout/
     ├── autostart
@@ -151,7 +152,8 @@ mousepad-desktop/
 ### The Dockerfile
 
 ```dockerfile
-FROM lscr.io/linuxserver/baseimage-selkies:debianbookworm
+# The tag says which distribution; the digest pins the build.
+FROM lscr.io/linuxserver/baseimage-selkies:debiantrixie@sha256:<digest>
 
 # The application, with everything it needs: sessions have no network.
 RUN apt-get update \
@@ -163,9 +165,12 @@ COPY tryout/autostart /defaults/autostart
 COPY tryout/menu.xml /defaults/menu.xml
 ```
 
-- **The base image** exists for amd64 and arm64, on Alpine, Debian, Ubuntu, Fedora and Arch
-  (`alpine322`, `debianbookworm`, `ubuntunoble`, `fedora42`, `arch`…). Pick the distribution
-  that packages your application, and pin a versioned tag or a digest for reproducible builds.
+- **The base image** exists for amd64 and arm64, on Debian, Ubuntu, Fedora, Arch and others
+  (`debiantrixie`, `ubuntunoble`, `fedora43`, `arch`…). Pick the distribution that packages your
+  application, and pin a digest for reproducible builds:
+  `docker buildx imagetools inspect lscr.io/linuxserver/baseimage-selkies:debiantrixie` prints
+  it. Check that the tag is still rebuilt upstream: the image's `build_version` label gives its
+  build date.
 - **Do not change the user or the entrypoint**: the image starts as root under its s6 init, then
   runs the desktop as an unprivileged user. The agent grants only the capabilities this init
   needs, sets `SUBFOLDER` to the base path and locks the features a public sandbox must not
@@ -194,21 +199,21 @@ application can start it again:
 ### Check the image
 
 ```bash
-docker build -t mousepad-desktop:dev .
-scripts/check-image.sh --kind desktop mousepad-desktop:dev
+docker build -t desktop-hello:dev .
+scripts/check-image.sh --kind desktop desktop-hello:dev
 ```
 
 ```
 ok   architecture amd64
 ok   started with the session constraints (desktop, port 3000)
-ok   answers 204 on /s/check84055b320749516a/api/websockets after 5 s
-OK   mousepad-desktop:dev meets the contract for a desktop session
+ok   answers 204 on /s/checka4f9b38dcd1ea67a/api/websockets after 3 s
+OK   desktop-hello:dev meets the contract for a desktop session
 ```
 
 That run used runc; under gVisor (`--runtime runsc`), the stream backend can take about a minute
 to answer. The check proves that the backend answers under the base path, as the control plane
 waits for before it opens the session, not that your application started. To see it, run the project on the dev stack ([Quickstart](quickstart.md)): copy the
-`webtop` entry of `deploy/tryout.dev.yaml` and change its image.
+`desktop-hello` entry of `deploy/tryout.dev.yaml` and change its image.
 
 - **Resources**: the stream costs far more than the application. The agent caps it at 720p and
   15–30 fps by default; under gVisor, a desktop uses 2 to 2.5 times the CPU of runc (see

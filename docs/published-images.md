@@ -9,6 +9,7 @@ CI publishes Tryout's images to the GitHub Container Registry (`ghcr.io`), for `
 | `ghcr.io/<owner>/tryout-ttyd` | the web terminal the agent mounts into terminal sessions: ttyd's static binary alone, pinned by checksum (`apps/node/ttyd`). Each `tryout-node` image defaults to the `tryout-ttyd` digest published with it |
 | `ghcr.io/<owner>/tryout-control-plane` | the control plane (Node.js) |
 | `ghcr.io/<owner>/tryout-example-cli-hello` | the sample terminal project from `examples/cli-hello`, for demos and tests |
+| `ghcr.io/<owner>/tryout-example-desktop-hello` | the sample desktop project from `examples/desktop-hello` (Mousepad), for demos and tests |
 
 `<owner>` is the GitHub account that owns the repository, in lower case: `akinator31` for the
 main repository. A fork publishes to its own namespace with no change to the workflow.
@@ -32,7 +33,7 @@ bytes, and the arm64 images are built but not run in CI.
 
 `tryout-ttyd` follows the repository's tags too, not ttyd's version. CI publishes it first, then
 builds its digest into `tryout-node` as the agent's default `TTYD_IMAGE`: a node runs the ttyd of
-its own release without any setting. The sample image is a demo, not a base image. Third-party
+its own release without any setting. The sample images are demos, not base images. Third-party
 images, such as LinuxServer desktops, are not
 republished: pull them from their own publishers.
 
@@ -70,4 +71,4 @@ visibility. After the first publication, and after making a repository public, o
 package's settings on GitHub (**Packages → Package settings → Change visibility**) and check that
 it is public. A private package needs a registry login on the node to pull the node and control
 plane images, and `REGISTRY_AUTH_FILE` on the agent for a project image such as
-`tryout-example-cli-hello` (see [Project images](project-images.md#private-images)).
+`tryout-example-cli-hello` or `tryout-example-desktop-hello` (see [Project images](project-images.md#private-images)).
