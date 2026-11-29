@@ -546,7 +546,8 @@ class PgQueue implements Queue {
    * project and node still have room. A ticket that does not fit is skipped,
    * so a full project does not block another project's queue. A ticket starts
    * on its project's node at promotion, which may have changed since it joined,
-   * and records whether it takes a GPU slot.
+   * and records whether it takes a GPU slot. Ending a ticket does not take the
+   * lock, so a ticket read as waiting may have ended since: it stays ended.
    */
   async #promoteWaiting(q: Query): Promise<Row[]> {
     await q(`SELECT pg_advisory_xact_lock(${SCHEDULER_LOCK})`);
@@ -562,11 +563,11 @@ class PgQueue implements Queue {
 
       const [row] = await q<Row>(
         `UPDATE tickets SET state = 'starting', session_id = $2, start_deadline = $3, node = $4, gpu = $5
-         WHERE id = $1
+         WHERE id = $1 AND state = 'waiting'
          RETURNING *`,
         [ticket.id, randomId(), this.#now() + START_TIMEOUT_MS, node, project?.gpu === true],
       );
-      promoted.push(row);
+      if (row) promoted.push(row);
     }
     return promoted;
   }

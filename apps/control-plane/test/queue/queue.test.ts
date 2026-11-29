@@ -13,6 +13,7 @@ import {
   type StartOutcome,
   type TicketView,
 } from "../../src/queue/queue.ts";
+import type { Query } from "../../src/db/db.ts";
 import { eventually, fakeClock, fakeRuntime, freshDb } from "../support/support.ts";
 
 const config: QueueConfig = {
@@ -752,5 +753,34 @@ test("a failure to record a visit is logged and does not stop the queue", async 
   const a = await queue.join("cli");
   assert.deepEqual(await queue.release(a.ticket), { ticket: a.ticket, state: "ended" });
   assert.ok(logs.includes("visit not recorded"));
+  await db.close();
+});
+
+test("a ticket that ends while the scheduler promotes it stays ended and starts no session", async () => {
+  const db = await freshDb();
+  const fake = fakeRuntime();
+  let leaving: string | null = null;
+
+  /** Ends the leaving ticket right before the scheduler promotes it, as a release on another connection would. */
+  const racing = (q: Query): Query => async (text, params) => {
+    if (leaving && text.includes("SET state = 'starting'")) {
+      await q(`UPDATE tickets SET state = 'ended', ended_at = 1 WHERE id = $1`, [leaving]);
+      leaving = null;
+    }
+    return q(text, params);
+  };
+  const queue = await createQueue({
+    db: { ...db, tx: (fn) => db.tx((q) => fn(racing(q))) },
+    config: { nodes: { n1: { maxSessions: 1 } }, projects: { cli: { node: "n1", maxSessions: 1, maxAgeS: 600 } } },
+    runtime: fake.runtime,
+  });
+
+  const a = await queue.join("cli");
+  const b = await queue.join("cli");
+  leaving = b.ticket;
+  await queue.release(a.ticket);
+
+  assert.equal((await queue.poll(b.ticket))?.state, "ended");
+  assert.equal(fake.running.size, 0);
   await db.close();
 });
