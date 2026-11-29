@@ -127,7 +127,6 @@ Done. Checked on the dev stack from an empty database, in a browser:
 | Item | Replaces | Notes |
 |---|---|---|
 | gVisor in `single-host` | runc with `ALLOW_RUNC=true` | Waits for gVisor to run under a rootless daemon ([google/gvisor#12575](https://github.com/google/gvisor/issues/12575)) |
-| Docker endpoint over SSH or TLS | `unix://` or `tcp://` only | |
 
 ## Done
 
