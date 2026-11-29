@@ -145,7 +145,7 @@ vault with the original stack study (in French) and its sources.
     settings draft reviewed with a dry run before it is applied). Exit criteria checked on the
     dev stack.
 
-  - M5 Hosting options, in progress: Go code split into thin `cmd/*` and `internal/` packages;
+  - M5 Hosting options, done (`v0.3.0` to `v0.5.0`): Go code split into thin `cmd/*` and `internal/` packages;
     terminals served by the agent's ttyd (`apps/node/ttyd`, `internal/session/ttyd.go`); both
     released as `v0.3.0`. Then isolated session bridges and the refusal of ignored resource
     limits; the single-host guide (`docs/single-host.md`, `deploy/node/single-host/`, CI job
@@ -173,8 +173,10 @@ vault with the original stack study (in French) and its sources.
     `scripts/e2e/subdomain.ts` in CI.
 
   A Docker endpoint over SSH or TLS was dropped from M5: the agent shares a host with the
-  gateway, so a remote daemon brings nothing without a new agent-to-gateway channel. M5 has one
-  item left, gVisor in `single-host`, which waits upstream (`docs/roadmap.md`).
+  gateway, so a remote daemon brings nothing without a new agent-to-gateway channel. gVisor in
+  `single-host` waits upstream (google/gvisor#12575).
+
+  Next: no milestone planned yet (`docs/roadmap.md`).
 - CI publishes `tryout-ttyd` (first), `tryout-node`, `tryout-control-plane`,
   `tryout-example-cli-hello` and `tryout-example-desktop-hello` to `ghcr.io/<owner>/` (`edge`,
   `sha-*`, semver on `v*` tags) after all tests pass.
