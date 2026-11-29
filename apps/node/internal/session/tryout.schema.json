@@ -72,7 +72,7 @@
       }
     },
     "settings": {
-      "description": "Stored in Postgres as revisions, applied without a restart: embedding, theme, limits, nodes and projects.",
+      "description": "Stored in Postgres as revisions, applied without a restart: embedding, theme, limits, activity, nodes and projects.",
       "type": "object",
       "properties": {
         "embed_frame_ancestors": {
@@ -132,6 +132,20 @@
               "type": "integer",
               "minimum": 0,
               "default": 8
+            }
+          }
+        },
+        "activity": {
+          "description": "Visits recorded for the admin's Activity page: project, node, times and outcome of each finished visit, never a client address or identifier.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "retention_days": {
+              "description": "Days a visit is kept. 0 stops recording and deletes every visit.",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3650,
+              "default": 395
             }
           }
         },

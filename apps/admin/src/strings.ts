@@ -17,6 +17,7 @@ export const strings = {
     embedding: "Embedding",
     theme: "Theme",
     sessions: "Sessions",
+    activity: "Activity",
     revisions: "Revisions",
     accounts: "Accounts",
   },
@@ -552,6 +553,56 @@ export const strings = {
     },
   },
 
+  activity: {
+    title: "Activity",
+    description: "Finished visits, per project, by day of arrival. No visitor data is kept: no address, no identifier.",
+    periods: "Period",
+    period: (days: number) => `${days} days`,
+    project: "Project",
+    allProjects: "All projects",
+    summary: (days: number, visits: number, sessions: number, median: string, left: number, failed: number) =>
+      visits === 0
+        ? `No visit in the last ${days} days.`
+        : `${count(visits, "visit")} in the last ${days} days. ${count(sessions, "session")}, median ${median}. ` +
+          `${left} left the queue, ${failed} failed to start.`,
+    perDay: {
+      title: "Visits per day",
+      tooltip: (visits: number, sessions: number) => `${count(visits, "visit")}, ${count(sessions, "session")}`,
+      empty: "No visit in this period.",
+    },
+    ended: { title: "How visits ended" },
+    outcomes: {
+      visitor_ended: "Ended by the visitor",
+      time_limit: "Time limit reached",
+      left_queue: "Left the queue",
+      start_failed: "Failed to start",
+      stopped: "Stopped by an admin",
+    },
+    columns: {
+      project: "Project",
+      visits: "Visits",
+      sessions: "Sessions",
+      medianSession: "Median session",
+      medianWait: "Median wait",
+      left: "Left the queue",
+      failed: "Failed",
+    },
+    gpu: "GPU",
+    empty: "No visit in this period.",
+    footnote: "A visit is one ticket: from joining the queue to the end of its session. Waits count visits that started.",
+    off: {
+      title: "Recording is off",
+      body: "No visit is recorded while Keep visits for is 0.",
+    },
+    recording: {
+      title: "Recording",
+      description: "Visits older than this are deleted. 0 stops recording and deletes every visit.",
+      keep: "Keep visits for",
+      unit: "days",
+      invalid: "A whole number of days, from 0 to 3650.",
+    },
+  },
+
   accounts: {
     title: "Accounts",
     description: "Who can sign in to this admin. Every account can do everything.",
@@ -598,6 +649,11 @@ export const strings = {
     downloadFailed: "Download failed.",
   },
 } as const;
+
+/** A count with its noun: "1 visit", "312 visits". */
+export function count(n: number, noun: string): string {
+  return `${n} ${noun}${n === 1 ? "" : "s"}`;
+}
 
 /** Names in a sentence: "a", "a and b", "a, b and c". */
 export function list(names: string[]): string {

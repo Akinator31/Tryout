@@ -11,9 +11,10 @@ const INDENT = "  ";
  * keeps its own key order, so a fixed one keeps diffs and files stable.
  */
 const FIELD_ORDER = [
-  "embed_frame_ancestors", "theme", "limits", "nodes", "projects",
+  "embed_frame_ancestors", "theme", "limits", "activity", "nodes", "projects",
   "accent", "logo", "file", "asset", "alt",
   "live_tickets_per_ip", "new_tickets_per_ip", "max", "per", "streams_per_ip",
+  "retention_days",
   "agent_url", "server_name", "public_url", "probe_url", "probe_address",
   "title", "enabled", "node", "image", "kind", "port", "runtime", "strip_prefix", "max_sessions", "max_age",
   "memory_mb", "cpus", "pids", "env",

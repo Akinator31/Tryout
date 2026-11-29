@@ -10,6 +10,7 @@ import { join } from "node:path";
 import {
   checkSettings,
   ConfigError,
+  DEFAULT_ACTIVITY,
   DEFAULT_LIMITS,
   frameAncestors,
   loadConfig,
@@ -156,6 +157,17 @@ test("the schema's default annotations match the limits applied", () => {
   const props = schema.$defs.settings.properties.limits.properties;
   const defaults = Object.entries(props).map(([k, p]) => [k, (p as { default: unknown }).default]);
   assert.deepEqual(Object.fromEntries(defaults), DEFAULT_LIMITS);
+});
+
+test("the activity retention defaults to the schema's annotation and can be set to 0", () => {
+  const retention = (document: Record<string, unknown>) => checkSettings(document).settings.activity.retention_days;
+  const annotation = schema.$defs.settings.properties.activity.properties.retention_days.default;
+
+  assert.deepEqual(DEFAULT_ACTIVITY, { retention_days: annotation });
+  assert.equal(retention({}), 395);
+  assert.equal(retention({ activity: { retention_days: 0 } }), 0);
+  assert.throws(() => checkSettings({ activity: { retention_days: -1 } }), ConfigError);
+  assert.throws(() => checkSettings({ activity: { retention_days: 1.5 } }), ConfigError);
 });
 
 test("trusted proxies must be IP addresses or CIDR blocks", () => {

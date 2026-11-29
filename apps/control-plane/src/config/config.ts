@@ -19,7 +19,7 @@ import type { QueueConfig } from "../queue/queue.ts";
 
 export { ConfigError } from "./report.ts";
 export { schema, validateSessionRequest } from "./schema.ts";
-export { checkSettings, DEFAULT_LIMITS, gpuWarnings, type Seed, type SettingsDocument } from "./settings.ts";
+export { checkSettings, DEFAULT_ACTIVITY, DEFAULT_LIMITS, gpuWarnings, type Seed, type SettingsDocument } from "./settings.ts";
 export { parseDuration } from "./values.ts";
 
 export type Kind = "terminal" | "desktop";
@@ -105,11 +105,18 @@ export interface Bootstrap {
   agent_tls: AgentTls;
 }
 
+/** What the Activity page records. */
+export interface Activity {
+  /** Days a visit is kept; 0 records nothing. */
+  retention_days: number;
+}
+
 /** Stored in Postgres as revisions and applied without a restart. */
 export interface Settings {
   embed_frame_ancestors: string[];
   theme: Theme;
   limits: Limits;
+  activity: Activity;
   nodes: Record<string, NodeConfig>;
   projects: Record<string, ProjectConfig>;
 }

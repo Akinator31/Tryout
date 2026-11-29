@@ -81,6 +81,7 @@ export interface Row {
   created_at: number;
   started_at: number | null;
   ends_at: number | null;
+  ended_at: number | null;
   /** `stopped` when the operator ended the ticket, or its project was removed. */
   end_reason: "stopped" | null;
   /** Whether the session takes one of its node's GPU slots; set at promotion. */

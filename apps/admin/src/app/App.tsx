@@ -8,6 +8,7 @@ import { BrowserRouter, MemoryRouter, Navigate, Route, Routes, useLocation, useN
 import { isRefusal, isSignedOut, type ApiClient } from "../api.ts";
 import { BASE, HOME, paths, signInPath } from "../navigation.ts";
 import { Accounts } from "../pages/Accounts.tsx";
+import { Activity } from "../pages/Activity.tsx";
 import { Embedding } from "../pages/Embedding.tsx";
 import { Nodes } from "../pages/Nodes.tsx";
 import { Project } from "../pages/Project.tsx";
@@ -83,6 +84,7 @@ function AppRoutes() {
         <Route path={paths.embedding} element={<Embedding />} />
         <Route path={paths.theme} element={<Theme />} />
         <Route path={paths.sessions} element={<Sessions />} />
+        <Route path={paths.activity} element={<Activity />} />
         <Route path={paths.revisions} element={<Revisions />} />
         <Route path={`${paths.revisions}/:id`} element={<Revisions />} />
         <Route path={paths.accounts} element={<Accounts />} />
