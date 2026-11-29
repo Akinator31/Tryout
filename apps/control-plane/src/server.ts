@@ -1,6 +1,6 @@
 // Tryout control plane entry point: wires the bootstrap file, Postgres, the
 // settings (seeded from the file, then followed in the database), the node
-// clients, health checks, the queue and the HTTP listeners. Runs directly on
+// clients, health checks, the queue, the activity and the HTTP listeners. Runs directly on
 // Node >= 24.
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { controlPlaneMetrics, createMetricsPage } from "./metrics/page.ts";
@@ -8,6 +8,8 @@ import { createAdminAuth } from "./admin/auth.ts";
 import { createAdminHandler } from "./admin/http.ts";
 import { createAdminUiHandler, loadAdminUi } from "./admin/ui.ts";
 import { sessionsRoutes } from "./admin/sessions.ts";
+import { activityRoutes } from "./admin/activity.ts";
+import { createActivity } from "./activity/activity.ts";
 import { settingsRoutes } from "./admin/settings.ts";
 import { agentPool, checkHealth, fetchMetrics, probeAgent } from "./nodes/agents.ts";
 import { clientKeyResolver } from "./public/client.ts";
@@ -25,6 +27,7 @@ import { agentRuntime } from "./nodes/runtime.ts";
 
 const TICK_INTERVAL_MS = 2000;
 const HEALTH_INTERVAL_MS = 10_000;
+const PRUNE_INTERVAL_MS = 3600_000;
 
 type Handler = (req: IncomingMessage, res: ServerResponse) => Promise<void>;
 type AdminHandler = (req: IncomingMessage, res: ServerResponse) => Promise<boolean>;
@@ -147,6 +150,8 @@ const agents = agentPool(bootstrap.agent_tls);
 const checkNode = async (node: string, signal: AbortSignal) => checkRouting(settings.nodes[node], await checkHealth(agents.get(node), signal));
 const health = createNodeHealth({ nodes: nodeNames, check: checkNode, log });
 const metrics = controlPlaneMetrics();
+const activity = await createActivity({ db, retentionDays: 0 });
+const prune = () => activity.prune().catch((e) => log("visit pruning failed", { err: String(e) }));
 const queue = await createQueue({
   db,
   config: { nodes: {}, projects: {} },
@@ -155,6 +160,7 @@ const queue = await createQueue({
   nodeUp: health.isUp,
   nodeGpu: health.gpu,
   onStart: metrics.onStart,
+  onEnd: activity.record,
 });
 const tick = () => queue.tick().catch((e) => log("tick failed", { err: String(e) }));
 
@@ -173,6 +179,8 @@ async function applySettings(next: Active, previous: Active | null): Promise<voi
   embed = applyTheme(baseEmbed, settings.theme);
   agents.sync(settings.nodes);
   void health.recheck(readdressed).then(tick);
+  activity.configure(settings.activity.retention_days);
+  void prune();
   await queue.configure(queueConfig(settings));
 }
 
@@ -205,6 +213,7 @@ const adminApi = createAdminHandler({
   preview: previewOrigin(bootstrap) !== undefined,
   routes: {
     ...sessionsRoutes({ queue, log }),
+    ...activityRoutes({ activity }),
     ...settingsRoutes({
       store,
       probeNode: (node, signal) => probeAgent(bootstrap.agent_tls, node, signal),
@@ -221,5 +230,6 @@ const admin: AdminHandler = async (req, res) => (await adminApi(req, res)) || ad
 
 setInterval(() => void health.probe(), HEALTH_INTERVAL_MS);
 setInterval(tick, TICK_INTERVAL_MS);
+setInterval(prune, PRUNE_INTERVAL_MS);
 const handle = createHandler(bootstrap, current, queue, () => embed, warnClientAddress);
 serve(bootstrap, handle, admin);

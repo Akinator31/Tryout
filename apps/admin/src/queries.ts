@@ -3,7 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, useContext } from "react";
 import type { ApiClient } from "./api.ts";
-import type { Account, ActiveSettings, Me, NodeView, Revision, RevisionSummary, Session, Validation } from "./model.ts";
+import type { Account, ActiveSettings, ActivityReport, Me, NodeView, Revision, RevisionSummary, Session, Validation } from "./model.ts";
 import type { SettingsDocument } from "./settings/document.ts";
 
 /** How often lists refresh while the tab is visible. */
@@ -26,6 +26,7 @@ export const keys = {
   accounts: ["accounts"],
   nodes: ["nodes"],
   revisions: ["revisions"],
+  activity: (days: number, timeZone: string, project: string | null) => ["activity", days, timeZone, project],
   revision: (id: number) => ["revisions", id],
 } as const;
 
@@ -58,6 +59,20 @@ export function useNodes() {
     queryKey: keys.nodes,
     queryFn: async () => (await api.request<{ nodes: NodeView[] }>("nodes")).nodes,
     refetchInterval: POLL_MS,
+  });
+}
+
+/** The activity of the last `days` days in `timeZone`, for one project or all (null); refreshed every minute. */
+export function useActivity(days: number, timeZone: string, project: string | null) {
+  const api = useApi();
+  const query = new URLSearchParams({ days: String(days), tz: timeZone });
+  if (project !== null) query.set("project", project);
+
+  return useQuery({
+    queryKey: keys.activity(days, timeZone, project),
+    queryFn: () => api.request<ActivityReport>(`activity?${query}`),
+    refetchInterval: 60_000,
+    placeholderData: (previous) => previous,
   });
 }
 

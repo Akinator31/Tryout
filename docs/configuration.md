@@ -167,6 +167,7 @@ The keys above are the bootstrap; the keys below are the settings, all optional.
 |---|---|
 | `limits` | Optional: per-IP limits on tickets and event streams. See [Per-IP limits](#per-ip-limits). |
 | `theme` | Optional: accent colour and logo of the embed page. See [Theme](#theme). |
+| `activity` | Optional: how long the admin's Activity page keeps visits. See [Activity](#activity). |
 | `embed_frame_ancestors` | Origins allowed to embed `/embed/<project>` in an iframe: `https://example.org`, `https://*.example.org`, `http://localhost:3000`. `'self'` is always allowed. |
 | `nodes` | Nodes by name (lower-case letters, digits, `-`). |
 | `projects` | Projects by name (same rule); the name appears in `/embed/<project>`. |
@@ -237,6 +238,22 @@ the embed page poll instead, which keeps its place in line.
   ignored. Write IPv4 blocks as IPv4, not as `::ffff:` blocks.
 - **Shared addresses** (a school, an office, a mobile carrier) share one budget. Raise the
   limits if you expect groups of visitors behind one address.
+
+### Activity
+
+```yaml
+activity:
+  retention_days: 395                         # default 395; 0 stops recording
+```
+
+When a ticket ends, the control plane records one visit for the admin's Activity page: its
+project and node, when it arrived, how long it waited, how long its session lasted (if it
+started), how it ended and whether it took a GPU. No address, identifier or session URL is
+recorded, so visits are not personal data and unique visitors cannot be counted.
+
+| Key | Role |
+|---|---|
+| `activity.retention_days` | Days a visit is kept, from 0 to 3650. Older visits are deleted every hour and when the settings change. `0` records nothing and deletes every visit. |
 
 ### Nodes
 
@@ -338,6 +355,11 @@ With `admin_listen` set, the control plane serves the admin interface on that li
   alt text, beside a preview of the waiting card;
 - **Sessions**: every live ticket with its state, place in line, start and time left,
   refreshed every 3 seconds while the tab is visible, and a Stop button that asks first;
+- **Activity**: the finished visits that arrived in the last 7, 30 or 90 days, for every
+  project or one: visits per day, how visits ended (ended by the visitor, time limit reached, left the
+  queue, failed to start, stopped by an admin), and per project the visits, sessions, median
+  session and wait, and losses. Days follow the browser's time zone. The page also sets
+  `activity.retention_days`;
 - **Revisions**: every revision, newest first; for each, its changes from its parent, its
   settings as YAML to download, and rolling back to it;
 - **Accounts**: the accounts, adding and deleting one (not one's own, nor the last), and
@@ -388,7 +410,7 @@ session is the same cookie as the API's, so it needs HTTPS or `localhost` like t
 ### Admin API
 
 Signed in, the admin API under `/admin/api/` edits the settings as one whole document, the
-JSON form of the settings sections, and lists and stops sessions. The admin interface uses it;
+JSON form of the settings sections, lists and stops sessions, and reports past visits. The admin interface uses it;
 scripts can too, with the session cookie and an `Origin` naming the host on every request that
 changes something.
 
@@ -404,6 +426,7 @@ changes something.
 | `GET assets/:sha256` | A stored logo, for a preview. |
 | `GET nodes` | Each node of the active settings with its last health check, as seen by the instance that answers, and its live tickets by state. |
 | `GET sessions` | Every live ticket (waiting, starting or active), by project then queue order: ticket id, project, node, state, position in line, when it was created, when its session started and when it reaches its maximum age. Never the session's URL, which would open the visitor's session, nor the visitor's address. |
+| `GET activity?days=30&tz=Europe/Paris&project=…` | The visits that arrived in the last `days` days (1 to 366, default 30), today included, with days in the IANA time zone `tz` (default `UTC`; offsets such as `+01:00` are refused), for one `project` or all: every day's `visits` and `sessions`, the count of each `outcome`, and the `total` and each project's figures (`gpu` when any of its visits took a GPU, `visits`, `sessions`, `median_session_ms`, `median_wait_ms` over the visits that started, `left_queue`, `start_failed`). |
 | `POST sessions/:ticket/stop` | Ends the ticket, whatever its state, and stops its session; the slot goes to the next visitor, and the visitor sees that the operator stopped the session. `404` when the ticket is unknown or already ended. |
 
 A settings document may weigh up to 256 KB, a logo upload 128 KB, any other body 16 KB. Each

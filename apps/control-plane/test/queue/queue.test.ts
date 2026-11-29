@@ -8,10 +8,12 @@ import {
   RateLimitedError,
   UnknownProjectError,
   type QueueConfig,
+  type FinishedVisit,
   type QueueDeps,
   type StartOutcome,
   type TicketView,
 } from "../../src/queue/queue.ts";
+import type { Query } from "../../src/db/db.ts";
 import { eventually, fakeClock, fakeRuntime, freshDb } from "../support/support.ts";
 
 const config: QueueConfig = {
@@ -27,7 +29,7 @@ const config: QueueConfig = {
  * for a ticket to become active; `joinAll` joins one ticket per project, in
  * order. Disposing it closes the database.
  */
-async function setup(opts: { manual?: boolean; config?: QueueConfig } & Pick<QueueDeps, "nodeUp" | "nodeGpu" | "onStart"> = {}) {
+async function setup(opts: { manual?: boolean; config?: QueueConfig } & Pick<QueueDeps, "nodeUp" | "nodeGpu" | "onStart" | "onEnd"> = {}) {
   const db = await freshDb();
   const clock = fakeClock();
   const fake = fakeRuntime(opts);
@@ -39,6 +41,7 @@ async function setup(opts: { manual?: boolean; config?: QueueConfig } & Pick<Que
     nodeUp: opts.nodeUp,
     nodeGpu: opts.nodeGpu,
     onStart: opts.onStart,
+    onEnd: opts.onEnd,
   });
 
   const active = (t: string) => eventually(() => queue.poll(t), (v) => v?.state === "active");
@@ -683,4 +686,101 @@ test("a start the operator stops is reported as stopped, not abandoned", async (
   await eventually(async () => outcomes.length, (n) => n === 1);
 
   assert.equal(outcomes[0].result, "stopped");
+});
+
+/** A queue that collects the visits it reports as they end. */
+async function recording(opts: { manual?: boolean } = {}) {
+  const visits: FinishedVisit[] = [];
+  const s = await setup({ ...opts, onEnd: async (v) => void visits.push(v) });
+  return Object.assign(s, { visits });
+}
+
+test("a finished visit is reported once, with its times and without its client", async () => {
+  await using s = await recording();
+  const a = await s.queue.join("cli", "203.0.113.9");
+  await s.active(a.ticket);
+
+  s.clock.advance(60_000);
+  await s.queue.release(a.ticket);
+  await s.queue.release(a.ticket);
+
+  assert.deepEqual(s.visits, [
+    { project: "cli", node: "n1", arrivedAt: 1_000_000, startedAt: 1_000_000, endedAt: 1_060_000, outcome: "visitor_ended", gpu: false },
+  ]);
+});
+
+test("each way a visit ends is reported as its outcome", async () => {
+  await using s = await recording({ manual: true });
+  const timeLimit = await s.queue.join("cli");
+  const failed = await s.queue.join("cli");
+  const left = await s.queue.join("cli");
+  const stopped = await s.queue.join("gui");
+
+  s.fake.pending[0].resolve("https://n1.test/s/a/");
+  await s.active(timeLimit.ticket);
+  s.fake.pending[1].reject(new Error("image pull failed"));
+  await eventually(() => s.queue.poll(failed.ticket), (v) => v?.state === "ended");
+  await s.queue.release(left.ticket);
+  await s.queue.stop(stopped.ticket);
+
+  for (let elapsed = 0; elapsed < 600_000; elapsed += 10_000) {
+    s.clock.advance(10_000);
+    await s.queue.poll(timeLimit.ticket);
+  }
+  await s.queue.tick();
+
+  const outcomes = s.visits.map((v) => [v.outcome, v.startedAt !== undefined]);
+  assert.deepEqual(outcomes, [
+    ["start_failed", false],
+    ["left_queue", false],
+    ["stopped", false],
+    ["time_limit", true],
+  ]);
+});
+
+test("a failure to record a visit is logged and does not stop the queue", async () => {
+  const logs: string[] = [];
+  const db = await freshDb();
+  const fake = fakeRuntime();
+  const queue = await createQueue({
+    db,
+    config,
+    runtime: fake.runtime,
+    log: (msg) => void logs.push(msg),
+    onEnd: () => Promise.reject(new Error("disk full")),
+  });
+
+  const a = await queue.join("cli");
+  assert.deepEqual(await queue.release(a.ticket), { ticket: a.ticket, state: "ended" });
+  assert.ok(logs.includes("visit not recorded"));
+  await db.close();
+});
+
+test("a ticket that ends while the scheduler promotes it stays ended and starts no session", async () => {
+  const db = await freshDb();
+  const fake = fakeRuntime();
+  let leaving: string | null = null;
+
+  /** Ends the leaving ticket right before the scheduler promotes it, as a release on another connection would. */
+  const racing = (q: Query): Query => async (text, params) => {
+    if (leaving && text.includes("SET state = 'starting'")) {
+      await q(`UPDATE tickets SET state = 'ended', ended_at = 1 WHERE id = $1`, [leaving]);
+      leaving = null;
+    }
+    return q(text, params);
+  };
+  const queue = await createQueue({
+    db: { ...db, tx: (fn) => db.tx((q) => fn(racing(q))) },
+    config: { nodes: { n1: { maxSessions: 1 } }, projects: { cli: { node: "n1", maxSessions: 1, maxAgeS: 600 } } },
+    runtime: fake.runtime,
+  });
+
+  const a = await queue.join("cli");
+  const b = await queue.join("cli");
+  leaving = b.ticket;
+  await queue.release(a.ticket);
+
+  assert.equal((await queue.poll(b.ticket))?.state, "ended");
+  assert.equal(fake.running.size, 0);
+  await db.close();
 });
