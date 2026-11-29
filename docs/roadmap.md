@@ -3,7 +3,7 @@
 Tryout moves through ordered milestones. Each milestone has a goal and exit criteria; an item
 moves to [Done](#done) when it ships. There are no dates.
 
-Next: M5, more ways to run nodes.
+Every milestone is done. gVisor in `single-host` waits upstream, see [M5](#m5-hosting-options).
 
 | Milestone | Goal | Status |
 |---|---|---|
@@ -12,7 +12,7 @@ Next: M5, more ways to run nodes.
 | [M2 — Live](#m2-live) | A first public deployment, a public repository and versioned releases | Done |
 | [M3 — Design](#m3-design) | A dark, clear and robust visitor experience, designed before it is built | Done |
 | [M4 — Operate](#m4-operate) | Set up and control projects from an admin UI; metrics and logs | Done |
-| [M5 — Hosting options](#m5-hosting-options) | More ways to run nodes safely | In progress |
+| [M5 — Hosting options](#m5-hosting-options) | More ways to run nodes safely | Done |
 
 ## M0 — Proof of concept
 
@@ -123,6 +123,13 @@ Done. Checked on the dev stack from an empty database, in a browser:
 ## M5 — Hosting options
 
 **Goal:** more ways to run nodes, each with a documented security level.
+
+Done. A node runs on a dedicated machine, in a KVM virtual machine or on a shared machine
+next to other services, each with its own guide, and serves sessions on a base path or on
+subdomains. Desktops can use an NVIDIA GPU under gVisor. Released as `v0.3.0`, `v0.4.0` and
+`v0.5.0`.
+
+One item waits upstream:
 
 | Item | Replaces | Notes |
 |---|---|---|
