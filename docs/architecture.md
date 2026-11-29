@@ -22,7 +22,7 @@ Sources live in `src/`, one folder per area; `test/` mirrors it.
 
 | Module | Role |
 |---|---|
-| `queue/queue.ts` | **The core.** Interface: `join`, `poll`, `watch`, `release`, `tick`, `configure`, `stats`, `list`, `stop`. Behind it: per-project and per-node caps, GPU slots (`GPU_SESSIONS` from the node's health check), node health (no promotion to a node that is down), per-IP ticket limits, FIFO promotion, session start, heartbeat loss, maximum age, start timeout, change notifications (`LISTEN/NOTIFY`). State lives in Postgres. |
+| `queue/queue.ts` | **The core.** Interface: `join`, `poll`, `watch`, `release`, `tick`, `configure`, `stats`, `list`, `stop`. Behind it: per-project and per-node caps, GPU slots (`GPU_SESSIONS` from the node's health check), node health (no promotion to a node that is down), per-IP ticket limits, FIFO promotion, session start, heartbeat loss, maximum age, start timeout, change notifications (`LISTEN/NOTIFY`), and each finished visit handed to `onEnd`. State lives in Postgres. |
 | `queue/*.ts` | The queue's internals: table and migrations (`schema`), per-IP ticket limits (`limits`), stream watchers (`watchers`), delays (`timing`). |
 | `nodes/runtime.ts` | `SessionRuntime` adapter for real nodes: agent API over mutual TLS + readiness probe through the gateway (at `probe_address` when set). Tests use an in-memory adapter. |
 | `nodes/agents.ts` | One mutual TLS client per node of the active settings, shared by the runtime, the health check and the metrics relay; the agent's `/healthz` and `/metrics` calls, with size-capped answers. |
@@ -31,6 +31,8 @@ Sources live in `src/`, one folder per area; `test/` mirrors it.
 | `admin/http.ts` | The admin listener's routes: `/metrics` behind an optional bearer token, and the admin API under `/admin/api/` (login, logout, the signed-in account, accounts, and the routes of `admin/settings`), with its session cookie and same-origin checks. |
 | `admin/settings.ts` | The admin API's settings routes: the active document, the dry run with node reachability, revisions and rollback, logos and the nodes' health. |
 | `admin/sessions.ts` | The admin API's sessions routes: the live tickets, without session URLs or client addresses, and the operator's stop. |
+| `admin/activity.ts` | The admin API's activity route: the report of a period, in the admin's time zone. |
+| `activity/activity.ts` | Past visits for the Activity page. Interface: `record`, `configure`, `prune`, `report`. Behind it: the `visits` table (one row per finished visit, no client address nor identifier), the retention, and the aggregates (per day, outcome and project, medians) computed at read time. |
 | `admin/request.ts` | What the admin routes share: answers and refusals, the JSON body reader and the route matcher. |
 | `admin/auth.ts`, `admin/password.ts` | Admin accounts, sessions and failed-login limits in Postgres; scrypt password hashes and the cap on hashes running at once. |
 | `metrics/*.ts` | The `/metrics` page (`page`: ticket gauges, node health, start counters), the Prometheus text writer (`prometheus`) and the strict relay of the agents' metrics (`relay`). |
@@ -85,10 +87,10 @@ nothing loads from a CDN.
 | `queries.ts` | One hook per API resource; lists refresh every 3 s while the tab is visible. |
 | `app/App.tsx` | Providers, routes, and the rule that any `401` leads to the sign-in page, then back. |
 | `app/Shell.tsx`, `app/Sidebar.tsx` | The signed-in frame: navigation, the control plane's state and version, the account and sign-out. |
-| `pages/` | Sign-in, Projects (list, form, project page with pause, remove, preview and embed snippet), Nodes (health, add and edit drawer with a connection test), Embedding (origins, visitor limits), Theme, Sessions (with stop), Revisions (diff, YAML, rollback), Accounts (add, delete, own password). |
+| `pages/` | Sign-in, Projects (list, form, project page with pause, remove, preview and embed snippet), Nodes (health, add and edit drawer with a connection test), Embedding (origins, visitor limits), Theme, Sessions (with stop), Activity (visits per day, outcomes, projects, retention), Revisions (diff, YAML, rollback), Accounts (add, delete, own password). |
 | `useDraft.tsx`, `settings/` | The pending changes: one draft of the whole settings document in the tab's `sessionStorage` (`draft.ts`), moved on top of a revision published meanwhile by a three-way merge (`merge.ts`); the YAML writer (`yaml.ts`) and line diff (`diff.ts`) of the review, the change labels, the YAML download, and the origin and contrast checks. |
 | `components/ReviewDialog.tsx` | The review: changes, YAML diff, dry run, note, and publication of the draft as the next revision. |
-| `format.ts`, `sessions.ts`, `projects.ts`, `nodes.ts`, `preview.ts`, `signin.ts`, `navigation.ts` | Pure functions: times and countdowns, the sessions' cells and summary, the projects' states and summary, the project and node forms with their checks, the embed address and snippet and when the preview may run, sign-in messages, the safe page to return to. |
+| `format.ts`, `sessions.ts`, `activity.ts`, `projects.ts`, `nodes.ts`, `preview.ts`, `signin.ts`, `navigation.ts` | Pure functions: times and countdowns, the sessions' cells and summary, the activity's status line, outcome shares and chart scale, the projects' states and summary, the project and node forms with their checks, the embed address and snippet and when the preview may run, sign-in messages, the safe page to return to. |
 | `strings.ts`, `theme.ts`, `main.tsx` | Every visible text (English), the Chakra system, and the entry point. |
 
 What it does:
@@ -380,6 +382,23 @@ keeps the state across restarts and lets several instances share one database, w
 - **Clocks.** Heartbeat and expiry compare timestamps written by different instances, so
   instances need synchronized clocks (NTP). Times come from an injected clock, which keeps tests
   deterministic.
+
+### Visits for the Activity page
+
+Tickets are deleted 5 minutes after they end, so the queue hands each ended ticket to the
+activity, which keeps one row per visit in the `visits` table. The operator reads their own
+deployment's activity in the admin; nothing is sent anywhere else.
+
+- **One row per visit, aggregated when read.** A few thousand visits a month make the
+  medians and per-day counts cheap to compute in Postgres, and any period or project can be
+  asked for without precomputed rollups. Days are cut in the admin's time zone.
+- **No identifier.** A visit keeps its project, node, times, outcome and GPU flag, never the
+  client address nor the session id: unique visitors are not counted, and visits are not
+  personal data.
+- **Recorded once.** The queue ends a ticket with a conditional update, so exactly one instance
+  sees each end and records it. A failure to record is logged and does not affect the visitor.
+- **Retention.** `activity.retention_days` (default 395, a year and a month) bounds the
+  table; every instance deletes older visits each hour. `0` turns recording off.
 
 ### Ticket changes over SSE
 

@@ -54,6 +54,7 @@ export interface SettingsDocument {
   embed_frame_ancestors?: string[];
   theme?: Theme;
   limits?: Limits;
+  activity?: { retention_days?: number };
   nodes?: Record<string, NodeSettings>;
   projects?: Record<string, ProjectSettings>;
 }
@@ -64,6 +65,9 @@ export const DEFAULT_LIMITS = {
   new_tickets_per_ip: { max: 10, per: "1m" },
   streams_per_ip: 8,
 } as const;
+
+/** Days a visit is kept when the settings leave it out (the schema's default). */
+export const DEFAULT_RETENTION_DAYS = 395;
 
 /** Whether `v` is a JSON object (not an array, not null). */
 export function isObject(v: unknown): v is JsonObject {

@@ -84,7 +84,7 @@ Key facts that are easy to forget:
 
 ```
 apps/control-plane/   TypeScript, Node ≥ 24 (native type stripping); src/queue/queue.ts is the core module.
-                      src/: server.ts, cli.ts, log.ts + admin/, config/, queue/, db/, nodes/, metrics/,
+                      src/: server.ts, cli.ts, log.ts + activity/, admin/, config/, queue/, db/, nodes/, metrics/,
                       public/ (one folder per area); test/ mirrors it, helpers in test/support/
 apps/embed/           embed page: framework-free TypeScript, Vite build served by the control plane; visit.ts is the core
 apps/admin/           admin UI: React + Chakra v3 (theme from packages/tokens), Vite build served on admin_listen
@@ -175,6 +175,12 @@ vault with the original stack study (in French) and its sources.
   A Docker endpoint over SSH or TLS was dropped from M5: the agent shares a host with the
   gateway, so a remote daemon brings nothing without a new agent-to-gateway channel. gVisor in
   `single-host` waits upstream (google/gvisor#12575).
+
+  After M5: admin **Activity** page (operator analytics, no phone-home): the queue hands each
+  ended ticket to `onEnd`, `src/activity/activity.ts` keeps one row per visit in `visits` (no
+  client address nor identifier) and aggregates at read time in the admin's time zone;
+  `GET activity` (`admin/activity.ts`); setting `activity.retention_days` (default 395, 0 =
+  off), pruned hourly; admin page `apps/admin/src/pages/Activity.tsx` from the Figma frame.
 
   Next: no milestone planned yet (`docs/roadmap.md`).
 - CI publishes `tryout-ttyd` (first), `tryout-node`, `tryout-control-plane`,

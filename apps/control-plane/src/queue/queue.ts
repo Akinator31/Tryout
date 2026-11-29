@@ -2,7 +2,7 @@
 //
 // Interface: join / poll / watch / release / tick / configure / stats / list / stop. Behind it: per-project
 // and per-node caps, GPU slots, node health, per-client limits, FIFO promotion, session start and
-// readiness, heartbeat loss, maximum age, change notifications. State lives in Postgres
+// readiness, heartbeat loss, maximum age, change notifications, finished visits. State lives in Postgres
 // so several control plane instances can share it; time comes from an
 // injected clock. The storage, the limits and the watchers live in the
 // other modules of this folder.
@@ -63,6 +63,27 @@ export interface StartOutcome {
   project: string;
   result: "ok" | "error" | AbortResult;
   seconds: number;
+}
+
+/**
+ * How a visit ended: `visitor_ended` (the visitor left, or their page went
+ * away, once the session was active), `time_limit` (the session reached its
+ * maximum age), `left_queue` (the visitor left before the session was active),
+ * `start_failed` (the session failed or timed out while starting) or
+ * `stopped` (the operator stopped it, or removed its project).
+ */
+export type VisitOutcome = "visitor_ended" | "time_limit" | "left_queue" | "start_failed" | "stopped";
+
+/** A ticket that ended, without its client: times in ms since the epoch. */
+export interface FinishedVisit {
+  project: string;
+  node: string;
+  arrivedAt: number;
+  /** When the session became active; absent when it never did. */
+  startedAt?: number;
+  endedAt: number;
+  outcome: VisitOutcome;
+  gpu: boolean;
 }
 
 export interface TicketView {
@@ -265,6 +286,30 @@ function summaryOf(row: Row): TicketSummary {
   return summary;
 }
 
+/** How an ended ticket's visit ended (see VisitOutcome). */
+function outcomeOf(row: Row): VisitOutcome {
+  if (row.end_reason === STOPPED) return "stopped";
+  if (row.error) return "start_failed";
+  if (row.started_at == null) return "left_queue";
+  if (row.ends_at != null && row.ended_at! >= row.ends_at) return "time_limit";
+  return "visitor_ended";
+}
+
+/** An ended ticket as a finished visit. */
+function visitOf(row: Row): FinishedVisit {
+  const visit: FinishedVisit = {
+    project: row.project,
+    node: row.node,
+    arrivedAt: row.created_at,
+    endedAt: row.ended_at!,
+    outcome: outcomeOf(row),
+    gpu: row.gpu,
+  };
+
+  if (row.started_at != null) visit.startedAt = row.started_at;
+  return visit;
+}
+
 const sessionOf = (row: Row): SessionRef => ({ sessionId: row.session_id!, project: row.project, node: row.node });
 
 /**
@@ -272,7 +317,7 @@ const sessionOf = (row: Row): SessionRef => ({ sessionId: row.session_id!, proje
  * injectable clock and logger. `nodeUp` tells whether a node may receive new
  * sessions (every node by default); `nodeGpu` a node's GPU as its agent
  * reports it (none by default, so GPU projects wait); `onStart` hears how each start run by
- * this instance ended.
+ * this instance ended; `onEnd` hears each ticket that ended, once across every instance.
  */
 export interface QueueDeps {
   db: Db;
@@ -283,6 +328,7 @@ export interface QueueDeps {
   nodeUp?: (node: string) => boolean;
   nodeGpu?: (node: string) => NodeGpu;
   onStart?: (outcome: StartOutcome) => void;
+  onEnd?: (visit: FinishedVisit) => Promise<void>;
 }
 
 /** Creates the queue, after creating or upgrading its table and subscribing to ticket changes. */
@@ -303,6 +349,7 @@ class PgQueue implements Queue {
   readonly #log: (msg: string, extra?: Record<string, unknown>) => void;
   readonly #nodes: NodeView;
   readonly #onStart: (outcome: StartOutcome) => void;
+  readonly #onEnd: (visit: FinishedVisit) => Promise<void>;
   readonly #watchers: ReturnType<typeof createWatchers>;
 
   /** Starts run by this instance, by ticket: aborted when the ticket ends. */
@@ -317,6 +364,7 @@ class PgQueue implements Queue {
     this.#log = deps.log ?? (() => {});
     this.#nodes = { up: deps.nodeUp ?? (() => true), gpu: deps.nodeGpu ?? (() => ({ sessions: 0, inUse: 0 })) };
     this.#onStart = deps.onStart ?? (() => {});
+    this.#onEnd = deps.onEnd ?? (async () => {});
     this.#watchers = createWatchers({ db: deps.db, view: (row) => this.#view(row), log: this.#log });
     this.#lastResync = this.#now();
   }
@@ -498,7 +546,8 @@ class PgQueue implements Queue {
    * project and node still have room. A ticket that does not fit is skipped,
    * so a full project does not block another project's queue. A ticket starts
    * on its project's node at promotion, which may have changed since it joined,
-   * and records whether it takes a GPU slot.
+   * and records whether it takes a GPU slot. Ending a ticket does not take the
+   * lock, so a ticket read as waiting may have ended since: it stays ended.
    */
   async #promoteWaiting(q: Query): Promise<Row[]> {
     await q(`SELECT pg_advisory_xact_lock(${SCHEDULER_LOCK})`);
@@ -514,11 +563,11 @@ class PgQueue implements Queue {
 
       const [row] = await q<Row>(
         `UPDATE tickets SET state = 'starting', session_id = $2, start_deadline = $3, node = $4, gpu = $5
-         WHERE id = $1
+         WHERE id = $1 AND state = 'waiting'
          RETURNING *`,
         [ticket.id, randomId(), this.#now() + START_TIMEOUT_MS, node, project?.gpu === true],
       );
-      promoted.push(row);
+      if (row) promoted.push(row);
     }
     return promoted;
   }
@@ -624,11 +673,16 @@ class PgQueue implements Queue {
     return row;
   }
 
-  /** What follows a ticket's end: the log line, aborting its start if one is in flight here, stopping its session. */
+  /**
+   * What follows a ticket's end: the log line, aborting its start if one is
+   * in flight here, stopping its session, reporting the finished visit.
+   */
   async #afterEnd(row: Row): Promise<void> {
     this.#log("ended", { ticket: row.id, project: row.project, error: row.error, reason: row.end_reason });
     this.#inFlight.get(row.id)?.abort(new StartAborted(abortResult(row)));
     if (row.session_id) await this.#stopSession(sessionOf(row));
+
+    await this.#onEnd(visitOf(row)).catch((e) => this.#log("visit not recorded", { ticket: row.id, err: String(e) }));
   }
 
   /** Stops a session, logging a failure: the agent's reaper removes expired sessions anyway. */

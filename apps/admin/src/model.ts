@@ -1,5 +1,5 @@
 // What the admin API answers, in its own snake_case; see the control plane's
-// admin/http.ts, admin/sessions.ts and admin/settings.ts.
+// admin/http.ts, admin/sessions.ts, admin/activity.ts and admin/settings.ts.
 import type { SettingsDocument } from "./settings/document.ts";
 
 /** `GET me`: the signed-in account, the control plane's version, and what the project preview needs. */
@@ -25,6 +25,30 @@ export interface Session {
   started_at?: number;
   /** Active tickets only. */
   ends_at?: number;
+}
+
+/** How a visit ended; see the control plane's queue.ts. */
+export type VisitOutcome = "visitor_ended" | "time_limit" | "left_queue" | "start_failed" | "stopped";
+
+/** Figures of a set of visits; medians in ms, null when no visit started. */
+export interface VisitFigures {
+  visits: number;
+  sessions: number;
+  median_session_ms: number | null;
+  /** Over the visits that started. */
+  median_wait_ms: number | null;
+  left_queue: number;
+  start_failed: number;
+}
+
+/** `GET activity`: the finished visits that arrived during the period, in the browser's time zone. */
+export interface ActivityReport {
+  /** Every day of the period as YYYY-MM-DD, oldest first, today last. */
+  days: { date: string; visits: number; sessions: number }[];
+  outcomes: Record<VisitOutcome, number>;
+  total: VisitFigures;
+  /** Projects with at least one visit, by name; `gpu` when any of its visits took a GPU. */
+  projects: (VisitFigures & { project: string; gpu: boolean })[];
 }
 
 /** One account of `GET accounts`. */
