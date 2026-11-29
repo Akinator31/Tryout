@@ -413,7 +413,7 @@ publication, rollback, logo upload and stop is logged with the account name.
 
 | Variable | Default | Role |
 |---|---|---|
-| `DOCKER_HOST` | `unix:///var/run/docker.sock` | Daemon for sessions (`unix://` or `tcp://`), Docker Engine 28 or later: the agent refuses to start on an older one. In `single-host`, the socket of the dedicated **rootless** daemon. |
+| `DOCKER_HOST` | `unix:///var/run/docker.sock` | Daemon for sessions (`unix://` or `tcp://`), on the agent's own host since the gateway runs on it, Docker Engine 28 or later: the agent refuses to start on an older one. In `single-host`, the socket of the dedicated **rootless** daemon. |
 | `NODE_PROFILE` | `dev` | `dev`, `strict` or `single-host` (see [Security](security.md)). |
 | `DEFAULT_RUNTIME` | `runsc` | Runtime used when the project does not set one. In `strict` and `single-host`, the agent refuses to start with anything but `runsc` unless `ALLOW_RUNC=true`. |
 | `ALLOW_RUNC` | `false` | Allows runtimes other than `runsc` (`runc`, `io.containerd.runc.v2`…) in `strict` and `single-host`. A documented, weaker opt-out. |

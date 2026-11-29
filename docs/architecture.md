@@ -155,6 +155,8 @@ What it does:
   certificate from the deployment's private CA, made with `tryout-certs`
   ([Certificates](certificates.md)).
 - The only component that talks to Docker, through a configurable endpoint (`DOCKER_HOST`).
+  The daemon is on the agent's own host: the gateway joins every session network, so it runs
+  on that daemon, and the agent reaches it through a unix socket in a shared volume.
 - Checks at startup that the node **profile** is met (gVisor, rootless, cgroup v2; a
   `single-host` node runs runc with `ALLOW_RUNC=true` until gVisor runs rootless, see
   [Single-host node](single-host.md)), that the

@@ -172,7 +172,9 @@ vault with the original stack study (in French) and its sources.
     node `local-sub`, never alongside `agent`: two agents on one daemon fight) and
     `scripts/e2e/subdomain.ts` in CI.
 
-  Next: the rest of M5 (`docs/roadmap.md`).
+  A Docker endpoint over SSH or TLS was dropped from M5: the agent shares a host with the
+  gateway, so a remote daemon brings nothing without a new agent-to-gateway channel. M5 has one
+  item left, gVisor in `single-host`, which waits upstream (`docs/roadmap.md`).
 - CI publishes `tryout-ttyd` (first), `tryout-node`, `tryout-control-plane`,
   `tryout-example-cli-hello` and `tryout-example-desktop-hello` to `ghcr.io/<owner>/` (`edge`,
   `sha-*`, semver on `v*` tags) after all tests pass.
