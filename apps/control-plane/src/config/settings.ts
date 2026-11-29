@@ -1,5 +1,5 @@
 // Settings: the part of the configuration stored in Postgres as revisions
-// (embedding, theme, limits, nodes, projects). The same checks run on the
+// (embedding, theme, limits, activity, nodes, projects). The same checks run on the
 // settings sections of tryout.yaml and on a stored document, so a file that
 // seeds the database and a revision published later obey the same rules.
 import { isIP } from "node:net";
@@ -7,12 +7,12 @@ import { ConfigError, createProblems, reportSchemaErrors, type Report } from "./
 import { validateSettingsDocument } from "./schema.ts";
 import { assetHash, assetLogos, loadTheme, type LogoReader } from "./theme.ts";
 import { isObject, parseDuration, parseListen } from "./values.ts";
-import type { Limits, NodeConfig, ProjectConfig, Settings } from "./config.ts";
+import type { Activity, Limits, NodeConfig, ProjectConfig, Settings } from "./config.ts";
 import type { GpuReport } from "../nodes/health.ts";
 import { FORGET_ENDED_MS } from "../queue/timing.ts";
 
 /** The top-level keys of the settings, in the order a document lists them. */
-export const SETTINGS_KEYS = ["embed_frame_ancestors", "theme", "limits", "nodes", "projects"] as const;
+export const SETTINGS_KEYS = ["embed_frame_ancestors", "theme", "limits", "activity", "nodes", "projects"] as const;
 
 /** Settings as stored in a revision: the YAML sections as JSON, with the logo named by its asset. */
 export type SettingsDocument = Record<string, unknown>;
@@ -25,6 +25,9 @@ export interface Seed {
 
 /** Also written as `default` annotations in the schema, for editors; a test keeps them equal. */
 export const DEFAULT_LIMITS = { live_tickets_per_ip: 4, new_tickets_per_ip: { max: 10, per: "1m" }, streams_per_ip: 8 };
+
+/** Also written as a `default` annotation in the schema; a test keeps them equal. */
+export const DEFAULT_ACTIVITY = { retention_days: 395 };
 
 /** Upper bound for the new-ticket window: it counts ended tickets, which are deleted after FORGET_ENDED_MS. */
 const MAX_WINDOW_S = FORGET_ENDED_MS / 1000;
@@ -70,6 +73,7 @@ export function checkSettingsSections(raw: Record<string, unknown>, ctx: { repor
     embed_frame_ancestors: Array.isArray(raw.embed_frame_ancestors) ? (raw.embed_frame_ancestors as string[]) : [],
     theme: loadTheme(raw.theme, readLogo, report),
     limits: parseLimits(raw.limits, report),
+    activity: { ...DEFAULT_ACTIVITY, ...(isObject(raw.activity) ? raw.activity : {}) } as Activity,
     nodes,
     projects: checkProjects(raw.projects, nodes, report),
   };

@@ -12,6 +12,7 @@ export const paths = {
   embedding: `${BASE}/embedding`,
   theme: `${BASE}/theme`,
   sessions: `${BASE}/sessions`,
+  activity: `${BASE}/activity`,
   revisions: `${BASE}/revisions`,
   accounts: `${BASE}/accounts`,
 } as const;
