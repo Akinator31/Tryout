@@ -88,7 +88,7 @@ runtimes, limits) is configuration.
 <table>
 <tr>
 <td width="50%"><img src="docs/assets/readme/desktop.png" alt="A Mousepad window on a Linux desktop, streamed in the page, with the session bar below: Hello desktop, 14:32 left, End"></td>
-<td width="50%"><img src="docs/assets/readme/hero.gif" alt="A terminal session in a portfolio page"></td>
+<td width="50%"><img src="docs/assets/readme/terminal.png" alt="A terminal in a portfolio page: writing to /etc fails on a read-only filesystem, and a connection to the Internet fails"></td>
 </tr>
 <tr>
 <td align="center"><sub>A full Linux desktop, streamed into the page</sub></td>
@@ -292,7 +292,7 @@ flowchart LR
     Visitor -- "embed, queue (SSE)" --> Queue
     Admin -- "admin API" --> Queue
     Queue -- "mutual TLS 1.3" --> Agent
-    Visitor -- "/s/&lt;id&gt;/ or &lt;id&gt;.domain" --> Gateway
+    Visitor -- "session URL" --> Gateway
 ```
 
 - **The control plane** holds the queue and the settings in Postgres, serves the embed page and
