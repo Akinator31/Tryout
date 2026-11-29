@@ -270,26 +270,26 @@ desktop example from scratch.
 ## 🏗️ Architecture
 
 ```mermaid
-flowchart LR
+flowchart TB
     Visitor["Visitor's browser<br/>(your portfolio)"]
     Admin["Operator's browser"]
     subgraph CP["Control plane (TypeScript)"]
+        direction LR
         Queue["Queue, tickets<br/>embed page, admin"]
         PG[("PostgreSQL")]
         Queue --- PG
     end
     subgraph Node["Node"]
+        direction LR
         Agent["Agent (Go)<br/>only Docker socket<br/>hard-coded hardening"]
-        Gateway["Gateway (Go)<br/>public proxy, no Docker socket"]
-        S1["Session<br/>(own internal network)"]
-        S2["Session"]
+        Gateway["Gateway (Go)<br/>public proxy<br/>no Docker socket"]
+        S1["Session<br/>own internal network"]
+        S2["Session<br/>own internal network"]
         Agent -- "unix socket" --- Gateway
-        Agent -. creates .-> S1
-        Agent -. creates .-> S2
         Gateway --> S1
         Gateway --> S2
     end
-    Visitor -- "embed, queue (SSE)" --> Queue
+    Visitor -- "embed page, queue (SSE)" --> Queue
     Admin -- "admin API" --> Queue
     Queue -- "mutual TLS 1.3" --> Agent
     Visitor -- "session URL" --> Gateway
