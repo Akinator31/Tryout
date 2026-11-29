@@ -181,6 +181,7 @@ vault with the original stack study (in French) and its sources.
   client address nor identifier) and aggregates at read time in the admin's time zone;
   `GET activity` (`admin/activity.ts`); setting `activity.retention_days` (default 395, 0 =
   off), pruned hourly; admin page `apps/admin/src/pages/Activity.tsx` from the Figma frame.
+  Released as `v0.6.0`, with a queue fix: promotion only moves tickets still `waiting`.
 
   Next: no milestone planned yet (`docs/roadmap.md`).
 - CI publishes `tryout-ttyd` (first), `tryout-node`, `tryout-control-plane`,
