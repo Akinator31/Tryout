@@ -99,6 +99,25 @@ could set a cookie for `sbx.example.org` that its siblings' requests would carry
 therefore keeps its full hardening in both modes: no cookies in either direction, no service
 worker scope header, `no-referrer`, enforced `frame-ancestors`.
 
+### Several nodes
+
+Give each node a subdomain of its own under one sessions domain, so that session hosts read
+`<id>.<node>.sbx.example.org`:
+
+| Node | `SESSION_DOMAIN` | `public_url` |
+|---|---|---|
+| `gui-1` | `gui-1.sbx.example.org` | `https://{session}.gui-1.sbx.example.org/` |
+| `cli-1` | `cli-1.sbx.example.org` | `https://{session}.cli-1.sbx.example.org/` |
+
+Each node then needs its own wildcard DNS record and its own wildcard certificate
+(`*.gui-1.sbx.example.org`), since a wildcard covers one level only; a certificate may list
+several of them. Adding a node means adding its record, its certificate name and its proxy
+or tunnel route, along with its agent certificate.
+
+A single wildcard shared by all nodes, such as `<id>.sbx.example.org`, would need a router in
+front of the nodes that knows which node holds each session. Tryout has no such component:
+nodes stay independent, each reached at its own name.
+
 ## Use a dedicated domain for sessions
 
 A visitor fully controls what their session serves, and can serve their own HTML page from the
