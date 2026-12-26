@@ -5,6 +5,7 @@ import "@tryout/tokens/fonts.css";
 import "./styles.css";
 
 import * as api from "./api.ts";
+import { parseKeyMessage } from "./keys.ts";
 import { Page } from "./page.ts";
 import { catalogues, pickLanguage } from "./strings.ts";
 import { Visit } from "./visit.ts";
@@ -41,6 +42,14 @@ setInterval(() => {
   visit.checkExpiry(Date.now());
   render();
 }, 1000);
+
+// Keys come from the page that frames this one and from nobody else; which pages may do so is
+// settled by the policy's frame-ancestors (`embed_frame_ancestors`).
+addEventListener("message", (e) => {
+  if (parent === window || e.source !== parent) return;
+  const key = parseKeyMessage(e.data);
+  if (key) page.press(key);
+});
 
 addEventListener("pagehide", () => visit.exit());
 addEventListener("pageshow", (e) => {

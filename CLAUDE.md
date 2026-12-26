@@ -183,6 +183,11 @@ vault with the original stack study (in French) and its sources.
   off), pruned hourly; admin page `apps/admin/src/pages/Activity.tsx` from the Figma frame.
   Released as `v0.6.0`, with a queue fix: promotion only moves tickets still `waiting`.
 
+  Then keys sent by the portfolio (an on-screen pad on a phone), not released yet: the embed page
+  takes `{ tryout: "key", code, down }` from its parent (`apps/embed/src/keys.ts`) and hands it to
+  the key page the gateway serves at `.tryout/keys` under each session (`gateway/keys.go`,
+  `keys.js`), the only place allowed to press keys in the session's origin.
+
   Next: no milestone planned yet (`docs/roadmap.md`).
 - CI publishes `tryout-ttyd` (first), `tryout-node`, `tryout-control-plane`,
   `tryout-example-cli-hello` and `tryout-example-desktop-hello` to `ghcr.io/<owner>/` (`edge`,

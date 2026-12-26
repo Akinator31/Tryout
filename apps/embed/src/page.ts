@@ -2,6 +2,7 @@
 // Every text goes through textContent, so a server message is never parsed as HTML. Writes
 // happen only when a value changes, so rendering every second costs nothing.
 
+import { keysUrl, type Key } from "./keys.ts";
 import { barFor, cardFor, type Card, type Phase } from "./screens.ts";
 import type { Strings } from "./strings.ts";
 
@@ -28,6 +29,9 @@ export class Page {
   #frame: HTMLIFrameElement | null = null;
   /** The session URL as given by the server; `frame.src` comes back normalised. */
   #frameUrl = "";
+  /** The node's key page, framed at the first key, and the keys sent before it was ready. */
+  #keysFrame: HTMLIFrameElement | null = null;
+  #waitingKeys: Key[] | null = null;
   #lastAnnounce = "";
   #el = {
     status: byId("status"),
@@ -87,6 +91,14 @@ export class Page {
     this.#renderBanner(connected, phase.name === "active");
   }
 
+  /** Presses a key in the session; nothing happens without one. */
+  press(key: Key): void {
+    if (!this.#frame) return;
+    if (!this.#keysFrame) this.#openKeysFrame();
+    if (this.#waitingKeys) this.#waitingKeys.push(key);
+    else this.#sendKey(key);
+  }
+
   /** Fills the status card: visual, texts and actions, each hidden when absent. */
   #renderCard(card: Card): void {
     const el = this.#el;
@@ -118,6 +130,7 @@ export class Page {
       this.#frame?.remove();
       this.#frame = null;
       this.#frameUrl = "";
+      this.#closeKeysFrame();
       show(el.bar, false);
       return;
     }
@@ -139,6 +152,7 @@ export class Page {
   /** Replaces the session frame with one loading `url`, under the bar. */
   #openFrame(url: string): void {
     this.#frame?.remove();
+    this.#closeKeysFrame();
     const frame = document.createElement("iframe");
     frame.className = "session";
     frame.allow = FRAME_ALLOW;
@@ -147,6 +161,33 @@ export class Page {
     document.body.prepend(frame);
     this.#frame = frame;
     this.#frameUrl = url;
+  }
+
+  /** Frames the key page of the session, out of sight, and holds the keys until it listens. */
+  #openKeysFrame(): void {
+    const frame = document.createElement("iframe");
+    frame.hidden = true;
+    frame.src = keysUrl(this.#frameUrl);
+    this.#keysFrame = frame;
+    this.#waitingKeys = [];
+    frame.addEventListener("load", () => {
+      if (this.#keysFrame !== frame) return;
+      const keys = this.#waitingKeys ?? [];
+      this.#waitingKeys = null;
+      keys.forEach((key) => this.#sendKey(key));
+    });
+    document.body.append(frame);
+  }
+
+  /** Hands a key to the key page, on the origin of the session and no other. */
+  #sendKey(key: Key): void {
+    this.#keysFrame?.contentWindow?.postMessage(key, new URL(this.#keysFrame.src).origin);
+  }
+
+  #closeKeysFrame(): void {
+    this.#keysFrame?.remove();
+    this.#keysFrame = null;
+    this.#waitingKeys = null;
   }
 
   /** The "connection lost" pill, worded for whether a session is kept. */

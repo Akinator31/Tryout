@@ -9,7 +9,8 @@
 //
 // Files of this package: routes.go (the route table, the public and admin
 // handlers), host.go (routing by host), proxy.go (the per-session reverse
-// proxy and the response hardening).
+// proxy and the response hardening), keys.go (the page that presses keys in a
+// session, from keys.js).
 package gateway
 
 import (
@@ -104,6 +105,10 @@ func (g *Gateway) publicByPath(w http.ResponseWriter, r *http.Request) {
 
 	if rest == "" {
 		redirectToTrailingSlash(w, r)
+		return
+	}
+	if rest == keysPath {
+		g.serveKeys(w, r)
 		return
 	}
 	e.proxy.ServeHTTP(w, r)
