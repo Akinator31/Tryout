@@ -8,8 +8,8 @@ import (
 
 // publicByHost serves the sessions at the root of <id>.<session domain>, and
 // /healthz on any other host; everything else is a 404. On a session host
-// every path is the session's, /healthz included. The host is the only
-// credential.
+// every path is the session's, /healthz included, but the key page. The host
+// is the only credential.
 func (g *Gateway) publicByHost(w http.ResponseWriter, r *http.Request) {
 	id, ok := g.sessionFromHost(r.Host)
 	if !ok {
@@ -20,6 +20,10 @@ func (g *Gateway) publicByHost(w http.ResponseWriter, r *http.Request) {
 	e, ok := g.lookup(id)
 	if !ok {
 		http.Error(w, "unknown or expired session", http.StatusNotFound)
+		return
+	}
+	if r.URL.Path == keysPath {
+		g.serveKeys(w, r)
 		return
 	}
 	e.proxy.ServeHTTP(w, r)

@@ -144,3 +144,31 @@ your name and cookies being set on your main domain.
   project preview, add the admin's origin to both lists.
 - Set the `allow` attribute on the portfolio's iframe: `clipboard-read; clipboard-write;
   autoplay; fullscreen; keyboard-map`.
+
+### Send keys to a session
+
+A phone has no arrow keys. A portfolio can draw its own pad around the iframe and send what it
+presses to the embed page, which hands it to the session, terminal or desktop:
+
+```js
+const embed = document.querySelector("iframe");
+const press = (code, down) =>
+  embed.contentWindow.postMessage({ tryout: "key", code, down }, "https://tryout.example.org");
+
+press("Space", true);   // pressed
+press("Space", false);  // released
+```
+
+`code` is a [`KeyboardEvent.code`](https://developer.mozilla.org/docs/Web/API/KeyboardEvent/code)
+read on a US keyboard: the arrows, `KeyA` to `KeyZ`, `Digit0` to `Digit9`, `Space`, `Enter`,
+`Escape`, `Tab`, `Backspace` and `ShiftLeft`. Anything else is ignored, and so is every key sent
+while no session is open. A held key repeats like that of a keyboard, so send a release for every
+press.
+
+The session's page receives keyboard events made by a script. A terminal and a streamed desktop act
+on them; an image that serves its own page must read `keydown` itself, since a browser types nothing
+in a text field for such events.
+
+Only the page that frames the embed page can send keys, so `embed_frame_ancestors` decides who
+may. The gateway answers `.tryout/keys` under each session's address itself, with the page that
+presses the keys: that path never reaches a project's image.

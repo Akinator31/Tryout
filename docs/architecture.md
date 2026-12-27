@@ -130,6 +130,7 @@ plane's image builds it and serves it; nothing loads from a CDN.
 | `visit.ts` | **The core.** One visit: takes a ticket, follows it over the event stream, falls back to polling, retries joining with backoff, and ends cleanly (End, Leave the queue, page closed, session overdue). No DOM. |
 | `screens.ts` | What each phase shows, as plain data: the status card (spinner or number, title, detail, actions) and the bar under the session (live, ending, reconnecting). |
 | `page.ts` | Renders a phase into `index.html`'s markup, text only; screen reader announcements; the session iframe. |
+| `keys.ts` | The keys sent by the page that frames the embed page: which messages are accepted, and their way to the node's key page, opened again when it did not answer. |
 | `strings.ts` | Every visible text, one catalogue per language (English, French), and the choice of language. |
 | `api.ts`, `main.ts` | The queue API, and the wiring. |
 | `packages/tokens` | Design tokens kept in step with the Figma variables (colours, spacing, radii, text styles) and IBM Plex fonts cut to Latin by `scripts/subset-fonts.sh`. The embed turns the tokens into CSS custom properties at build time; the admin interface builds its Chakra UI theme from them. |
@@ -148,7 +149,10 @@ What it does:
 - Keeps the visit alive through network trouble: a stream down for more than 5 s dims the
   session and shows "Connection lost"; the page polls when its stream is refused and joins again
   with a growing delay (3 s up to 30 s) when the control plane is unreachable.
-- Weighs about 6 KB of script and style (gzip) and 60 KB of fonts; CI fails the build above
+- Relays the keys of an on-screen pad ([Send keys to a session](exposure.md#send-keys-to-a-session)):
+  the session is on another origin, so the page frames the gateway's key page next to it, at the
+  first key, and hands each key over.
+- Weighs about 7 KB of script and style (gzip) and 60 KB of fonts; CI fails the build above
   25 KB and 100 KB.
 
 ### Agent — `apps/node/internal/agent`, `internal/session`
@@ -199,6 +203,9 @@ What it does:
 - Receives its routes from the agent over a **shared unix socket**. A TCP port would be
   reachable from every session, since the gateway is attached to their networks.
 - Rewrites security headers on every response (see [Security](security.md)).
+- Answers `.tryout/keys` under each session's address itself (`keys.go`, `keys.js`): a page with
+  one script, on the session's origin, that turns the keys received from the embed page into
+  keyboard events in the session's page. Nothing is added to what the session serves.
 
 ## Life of a session
 

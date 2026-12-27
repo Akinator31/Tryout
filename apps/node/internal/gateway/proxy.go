@@ -77,12 +77,17 @@ func (g *Gateway) harden(resp *http.Response) error {
 	for _, csp := range kept {
 		h.Add("Content-Security-Policy", csp)
 	}
-	h.Add("Content-Security-Policy", "frame-ancestors "+g.frameAncestors)
+	g.setHeaders(h)
+	return nil
+}
 
+// setHeaders sets the headers of everything served on the origin of a
+// session, whether by the session or by the gateway itself.
+func (g *Gateway) setHeaders(h http.Header) {
+	h.Add("Content-Security-Policy", "frame-ancestors "+g.frameAncestors)
 	h.Set("Referrer-Policy", "no-referrer")
 	h.Set("X-Content-Type-Options", "nosniff")
 	h.Set("Cache-Control", "no-store")
-	return nil
 }
 
 // withoutFrameAncestors removes the frame-ancestors directive (and empty

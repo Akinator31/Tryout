@@ -2,6 +2,7 @@
 // Every text goes through textContent, so a server message is never parsed as HTML. Writes
 // happen only when a value changes, so rendering every second costs nothing.
 
+import { isKeysReady, KeyRelay, keysUrl, type Key, type KeyPage } from "./keys.ts";
 import { barFor, cardFor, type Card, type Phase } from "./screens.ts";
 import type { Strings } from "./strings.ts";
 
@@ -28,6 +29,8 @@ export class Page {
   #frame: HTMLIFrameElement | null = null;
   /** The session URL as given by the server; `frame.src` comes back normalised. */
   #frameUrl = "";
+  /** The way to press keys in the session on screen. */
+  #keys: KeyRelay | null = null;
   #lastAnnounce = "";
   #el = {
     status: byId("status"),
@@ -87,6 +90,11 @@ export class Page {
     this.#renderBanner(connected, phase.name === "active");
   }
 
+  /** Presses or releases a key in the session on screen, if there is one. */
+  sendKey(key: Key): void {
+    this.#keys?.send(key);
+  }
+
   /** Fills the status card: visual, texts and actions, each hidden when absent. */
   #renderCard(card: Card): void {
     const el = this.#el;
@@ -118,6 +126,8 @@ export class Page {
       this.#frame?.remove();
       this.#frame = null;
       this.#frameUrl = "";
+      this.#keys?.close();
+      this.#keys = null;
       show(el.bar, false);
       return;
     }
@@ -139,6 +149,8 @@ export class Page {
   /** Replaces the session frame with one loading `url`, under the bar. */
   #openFrame(url: string): void {
     this.#frame?.remove();
+    this.#keys?.close();
+    this.#keys = new KeyRelay((ready) => this.#openKeyPage(keysUrl(url), ready));
     const frame = document.createElement("iframe");
     frame.className = "session";
     frame.allow = FRAME_ALLOW;
@@ -147,6 +159,27 @@ export class Page {
     document.body.prepend(frame);
     this.#frame = frame;
     this.#frameUrl = url;
+  }
+
+  /** Frames the key page of the session, out of sight; `ready` is called once it listens. */
+  #openKeyPage(url: string, ready: () => void): KeyPage {
+    const frame = document.createElement("iframe");
+    frame.hidden = true;
+    frame.src = url;
+    const listening = new AbortController();
+    addEventListener("message", (e) => e.source === frame.contentWindow && isKeysReady(e.data) && ready(), {
+      signal: listening.signal,
+    });
+    document.body.append(frame);
+
+    return {
+      // To the origin of the session and no other.
+      post: (key) => frame.contentWindow?.postMessage(key, new URL(url).origin),
+      remove: () => {
+        listening.abort();
+        frame.remove();
+      },
+    };
   }
 
   /** The "connection lost" pill, worded for whether a session is kept. */

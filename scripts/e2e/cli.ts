@@ -75,6 +75,10 @@ const page = await fetch(v.url);
 const csp = page.headers.get("content-security-policy");
 console.log("GET page:", page.status, "csp:", csp, "| referrer:", page.headers.get("referrer-policy"));
 
+const keys = await fetch(new URL(".tryout/keys", v.url));
+if (!keys.ok || !(await keys.text()).includes("<script>")) throw new Error(`no key page: ${keys.status}`);
+console.log("GET key page:", keys.status, "csp:", keys.headers.get("content-security-policy"));
+
 const out = await runInTerminal(v.url, COMMANDS);
 console.log("---- terminal output ----\n" + stripAnsi(out));
 

@@ -5,6 +5,7 @@ import "@tryout/tokens/fonts.css";
 import "./styles.css";
 
 import * as api from "./api.ts";
+import { keyFromParent } from "./keys.ts";
 import { Page } from "./page.ts";
 import { catalogues, pickLanguage } from "./strings.ts";
 import { Visit } from "./visit.ts";
@@ -41,6 +42,11 @@ setInterval(() => {
   visit.checkExpiry(Date.now());
   render();
 }, 1000);
+
+addEventListener("message", (e) => {
+  const key = keyFromParent(e, window);
+  if (key) page.sendKey(key);
+});
 
 addEventListener("pagehide", () => visit.exit());
 addEventListener("pageshow", (e) => {

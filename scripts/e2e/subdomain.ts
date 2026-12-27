@@ -80,6 +80,14 @@ async function checkPage(host: string): Promise<void> {
   if (page.headers["set-cookie"]) fail("a cookie went through");
 }
 
+/** The key page: answered by the gateway itself, under a policy that runs its script only. */
+async function checkKeyPage(host: string): Promise<void> {
+  const page = await gateway(host, "/.tryout/keys");
+  const csp = String(page.headers["content-security-policy"] ?? "");
+  if (page.status !== 200) fail(`the key page answered ${page.status}`);
+  if (!csp.includes("default-src 'none'; script-src 'sha256-") || !csp.includes("frame-ancestors")) fail(`key page policy: ${csp}`);
+}
+
 /** ttyd's WebSocket at the root of the session host upgrades through the gateway. */
 async function checkWebSocket(host: string): Promise<void> {
   const ws = await gateway(host, "/ws", {
@@ -156,6 +164,7 @@ try {
   if (!/^[a-z0-9]{26}$/.test(id) || url.hostname !== `${id}.localhost` || url.pathname !== "/") fail(`unexpected session URL ${view.url}`);
 
   await checkPage(url.host);
+  await checkKeyPage(url.host);
   await checkWebSocket(url.host);
   await checkRefusals(id, url.port);
   await checkAdmin();
