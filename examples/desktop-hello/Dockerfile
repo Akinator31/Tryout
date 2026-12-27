@@ -6,7 +6,7 @@
 # Dependabot keeps the base image's digest current.
 
 # The tag says which distribution; the digest pins the build.
-FROM lscr.io/linuxserver/baseimage-selkies:debiantrixie@sha256:fd79232cd3b1ce0810ab84494fc0cc79e297981fd42101d74aab673f969574cb
+FROM lscr.io/linuxserver/baseimage-selkies:debiantrixie@sha256:a6358fc735908de98a673a832c80b359958cc54594d33b6f8d60adc6da71c8d7
 
 # The application, with everything it needs: sessions have no network.
 RUN apt-get update \
