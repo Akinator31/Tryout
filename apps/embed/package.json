@@ -17,6 +17,6 @@
     "@tryout/tokens": "file:../../packages/tokens",
     "@types/node": "^24.19.4",
     "typescript": "^7.0.2",
-    "vite": "^8.3.8"
+    "vite": "^8.4.0"
   }
 }
