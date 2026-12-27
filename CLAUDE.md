@@ -183,7 +183,7 @@ vault with the original stack study (in French) and its sources.
   off), pruned hourly; admin page `apps/admin/src/pages/Activity.tsx` from the Figma frame.
   Released as `v0.6.0`, with a queue fix: promotion only moves tickets still `waiting`.
 
-  Then keys sent by the portfolio (an on-screen pad on a phone), not released yet: the embed page
+  Then keys sent by the portfolio (an on-screen pad on a phone), released as `v0.7.0`: the embed page
   takes `{ tryout: "key", code, down }` from its parent (`apps/embed/src/keys.ts`) and hands it to
   the key page the gateway serves at `.tryout/keys` under each session (`gateway/keys.go`,
   `keys.js`), since the embed page is on another origin than the session.
