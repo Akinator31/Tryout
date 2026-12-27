@@ -20,7 +20,9 @@ An image that **serves its own page** (a desktop, or a terminal with a `port`) a
   declares `strip_prefix: true`. On a node with [subdomain routing](exposure.md#subdomain-routing),
   `TRYOUT_BASE_PATH` is `/`: the session has its own host and the UI is served at its root
   (`strip_prefix` then changes nothing). Read the variable rather than assuming `/s/`, and the
-  same image runs on both kinds of node.
+  same image runs on both kinds of node;
+- does not use the path `.tryout/keys` under it: the gateway answers that one itself
+  ([Send keys to a session](exposure.md#send-keys-to-a-session)).
 
 ## Private images
 

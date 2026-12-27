@@ -85,7 +85,7 @@ async function checkKeyPage(host: string): Promise<void> {
   const page = await gateway(host, "/.tryout/keys");
   const csp = String(page.headers["content-security-policy"] ?? "");
   if (page.status !== 200) fail(`the key page answered ${page.status}`);
-  if (!csp.startsWith("default-src 'none'; script-src 'sha256-") || !csp.includes("frame-ancestors")) fail(`key page policy: ${csp}`);
+  if (!csp.includes("default-src 'none'; script-src 'sha256-") || !csp.includes("frame-ancestors")) fail(`key page policy: ${csp}`);
 }
 
 /** ttyd's WebSocket at the root of the session host upgrades through the gateway. */

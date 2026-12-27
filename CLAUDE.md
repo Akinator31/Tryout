@@ -186,7 +186,7 @@ vault with the original stack study (in French) and its sources.
   Then keys sent by the portfolio (an on-screen pad on a phone), not released yet: the embed page
   takes `{ tryout: "key", code, down }` from its parent (`apps/embed/src/keys.ts`) and hands it to
   the key page the gateway serves at `.tryout/keys` under each session (`gateway/keys.go`,
-  `keys.js`), the only place allowed to press keys in the session's origin.
+  `keys.js`), since the embed page is on another origin than the session.
 
   Next: no milestone planned yet (`docs/roadmap.md`).
 - CI publishes `tryout-ttyd` (first), `tryout-node`, `tryout-control-plane`,

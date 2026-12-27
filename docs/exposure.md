@@ -162,7 +162,12 @@ press("Space", false);  // released
 `code` is a [`KeyboardEvent.code`](https://developer.mozilla.org/docs/Web/API/KeyboardEvent/code)
 read on a US keyboard: the arrows, `KeyA` to `KeyZ`, `Digit0` to `Digit9`, `Space`, `Enter`,
 `Escape`, `Tab`, `Backspace` and `ShiftLeft`. Anything else is ignored, and so is every key sent
-while no session is open. Send a release for every press.
+while no session is open. A held key repeats like that of a keyboard, so send a release for every
+press.
+
+The session's page receives keyboard events made by a script. A terminal and a streamed desktop act
+on them; an image that serves its own page must read `keydown` itself, since a browser types nothing
+in a text field for such events.
 
 Only the page that frames the embed page can send keys, so `embed_frame_ancestors` decides who
 may. The gateway answers `.tryout/keys` under each session's address itself, with the page that

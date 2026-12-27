@@ -130,7 +130,7 @@ plane's image builds it and serves it; nothing loads from a CDN.
 | `visit.ts` | **The core.** One visit: takes a ticket, follows it over the event stream, falls back to polling, retries joining with backoff, and ends cleanly (End, Leave the queue, page closed, session overdue). No DOM. |
 | `screens.ts` | What each phase shows, as plain data: the status card (spinner or number, title, detail, actions) and the bar under the session (live, ending, reconnecting). |
 | `page.ts` | Renders a phase into `index.html`'s markup, text only; screen reader announcements; the session iframe. |
-| `keys.ts` | The keys sent by the page that frames the embed page: which messages are accepted, and the address of the node's key page. |
+| `keys.ts` | The keys sent by the page that frames the embed page: which messages are accepted, and their way to the node's key page, opened again when it did not answer. |
 | `strings.ts` | Every visible text, one catalogue per language (English, French), and the choice of language. |
 | `api.ts`, `main.ts` | The queue API, and the wiring. |
 | `packages/tokens` | Design tokens kept in step with the Figma variables (colours, spacing, radii, text styles) and IBM Plex fonts cut to Latin by `scripts/subset-fonts.sh`. The embed turns the tokens into CSS custom properties at build time; the admin interface builds its Chakra UI theme from them. |

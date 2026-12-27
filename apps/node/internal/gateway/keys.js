@@ -5,7 +5,8 @@
 // The embed page frames both: the session, and this page, which the gateway serves on the
 // origin of the session. It relays the keys a portfolio sends (the pad it draws on a phone,
 // say) as { code, down }, and only this page can press them: the embed page is on another
-// origin. The session sees the same events as with a keyboard.
+// origin. The events carry what a keyboard would send, but a browser does not trust them: they
+// reach the listeners of a terminal or a streamed desktop, and type nothing in a plain text field.
 
 /** The keys that can be pressed, by `KeyboardEvent.code`, on a US keyboard. */
 const KEYS = new Map([
@@ -23,11 +24,18 @@ const KEYS = new Map([
 for (const letter of "ABCDEFGHIJKLMNOPQRSTUVWXYZ") {
   KEYS.set(`Key${letter}`, { key: letter.toLowerCase(), shifted: letter, keyCode: letter.charCodeAt(0) });
 }
-for (const digit of "0123456789") {
-  KEYS.set(`Digit${digit}`, { key: digit, keyCode: digit.charCodeAt(0) });
+for (const [digit, shifted] of [...")!@#$%^&*("].entries()) {
+  KEYS.set(`Digit${digit}`, { key: String(digit), shifted, keyCode: 48 + digit });
 }
 
+/** A held key repeats, as on a keyboard: after this delay, then at this interval, in ms. */
+const REPEAT_DELAY = 500;
+const REPEAT_INTERVAL = 40;
+
 const held = new Set();
+/** The key that repeats, the last one pressed, and its timer. */
+let repeating = "";
+let repeatTimer = 0;
 
 /** The window of the session: the only other frame of the embed page on this origin. */
 function sessionWindow() {
@@ -53,22 +61,18 @@ function typingTarget(document) {
   return document.querySelector(".xterm-helper-textarea") ?? document.documentElement;
 }
 
-/** Presses or releases a key in the session. */
-function press(code, down) {
-  const key = KEYS.get(code);
-  if (!key || down === held.has(code)) return;
-  if (down) held.add(code);
-  else held.delete(code);
-
-  const session = sessionWindow();
-  if (!session) return;
+/** Sends a key to the session as it stands: pressed, pressed again by the repeat, or released. */
+function sendKey(session, code, type, repeat = false) {
+  const { key, shifted, keyCode, location = 0 } = KEYS.get(code);
   const shiftKey = held.has("ShiftLeft");
+  const typed = (shiftKey && shifted) || key;
   const init = {
     code,
-    key: (shiftKey && key.shifted) || key.key,
-    keyCode: key.keyCode,
-    location: key.location ?? 0,
+    key: typed,
+    keyCode,
+    location,
     shiftKey,
+    repeat,
     bubbles: true,
     cancelable: true,
     composed: true,
@@ -77,15 +81,54 @@ function press(code, down) {
   const target = typingTarget(session.document);
   const send = (type, more) => target.dispatchEvent(new session.KeyboardEvent(type, { ...init, ...more }));
 
-  if (!down) return void send("keyup");
+  const accepted = send(type);
   // A terminal reads the characters from `keypress`, which follows a `keydown` nothing cancelled.
-  const character = init.key.length === 1 ? init.key.charCodeAt(0) : code === "Enter" ? 13 : 0;
-  if (send("keydown") && character) send("keypress", { keyCode: character, charCode: character });
+  const character = typed.length === 1 ? typed.charCodeAt(0) : code === "Enter" ? 13 : 0;
+  if (type === "keydown" && accepted && character) send("keypress", { keyCode: character, charCode: character });
 }
 
-addEventListener("message", (event) => {
-  // The gateway's frame-ancestors decides who the parent can be.
-  if (parent === self || event.source !== parent) return;
-  const { code, down } = event.data ?? {};
-  if (typeof code === "string" && typeof down === "boolean") press(code, down);
-});
+function stopRepeat() {
+  clearTimeout(repeatTimer);
+  repeating = "";
+}
+
+/** Presses the held key again and again, until it is released or another one is pressed. */
+function repeat(delay) {
+  repeatTimer = setTimeout(() => {
+    const session = sessionWindow();
+    if (!session) return stopRepeat();
+    sendKey(session, repeating, "keydown", true);
+    repeat(REPEAT_INTERVAL);
+  }, delay);
+}
+
+/** Presses or releases a key in the session. */
+function press(code, down) {
+  if (!KEYS.has(code) || down === held.has(code)) return;
+  const session = sessionWindow();
+  if (!down) {
+    held.delete(code);
+    if (repeating === code) stopRepeat();
+    if (session) sendKey(session, code, "keyup");
+    return;
+  }
+
+  // Not held before the session is there to see it, so that the key can be pressed again.
+  if (!session) return;
+  held.add(code);
+  sendKey(session, code, "keydown");
+  if (code === "ShiftLeft") return;
+  stopRepeat();
+  repeating = code;
+  repeat(REPEAT_DELAY);
+}
+
+if (parent !== self) {
+  addEventListener("message", (event) => {
+    // The gateway's frame-ancestors decides who the parent can be.
+    if (event.source !== parent) return;
+    const { code, down } = event.data ?? {};
+    if (typeof code === "string" && typeof down === "boolean") press(code, down);
+  });
+  parent.postMessage({ tryout: "keys-ready" }, "*");
+}

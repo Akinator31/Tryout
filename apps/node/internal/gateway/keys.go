@@ -11,8 +11,8 @@ import (
 // keysPath is the only path of a session that the gateway answers itself: the
 // key page. The embed page frames it next to the session to press the keys a
 // portfolio sends, such as those of an on-screen pad. A browser lets a page
-// press keys in another one of the same origin only, and nothing else of
-// Tryout is on the origin of a session.
+// press keys in another one of the same origin only, and the embed page is not
+// on the origin of the session.
 const keysPath = "/.tryout/keys"
 
 //go:embed keys.js
@@ -41,9 +41,7 @@ func (g *Gateway) serveKeys(w http.ResponseWriter, r *http.Request) {
 
 	h := w.Header()
 	h.Set("Content-Type", "text/html; charset=utf-8")
-	h.Set("Content-Security-Policy", keysPolicy+"; frame-ancestors "+g.frameAncestors)
-	h.Set("Referrer-Policy", "no-referrer")
-	h.Set("X-Content-Type-Options", "nosniff")
-	h.Set("Cache-Control", "no-store")
+	h.Set("Content-Security-Policy", keysPolicy)
+	g.setHeaders(h)
 	io.WriteString(w, keysPage)
 }

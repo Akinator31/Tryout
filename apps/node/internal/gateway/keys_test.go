@@ -4,6 +4,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -25,8 +26,9 @@ func TestKeysPage(t *testing.T) {
 		if rec.Code != 200 || !strings.Contains(rec.Body.String(), "<script>"+keysScript+"</script>") {
 			t.Errorf("%s: code=%d body=%q", mode, rec.Code, rec.Body.String())
 		}
-		csp := rec.Header().Get("Content-Security-Policy")
-		if want := "default-src 'none'; script-src " + hashSource(keysScript) + "; frame-ancestors https://portfolio.example"; csp != want {
+		csp := rec.Header().Values("Content-Security-Policy")
+		want := []string{"default-src 'none'; script-src " + hashSource(keysScript), "frame-ancestors https://portfolio.example"}
+		if !slices.Equal(csp, want) {
 			t.Errorf("%s: CSP %q want %q", mode, csp, want)
 		}
 		if rec.Header().Get("Referrer-Policy") != "no-referrer" || rec.Header().Get("Cache-Control") != "no-store" {

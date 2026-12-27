@@ -168,7 +168,7 @@ The keys above are the bootstrap; the keys below are the settings, all optional.
 | `limits` | Optional: per-IP limits on tickets and event streams. See [Per-IP limits](#per-ip-limits). |
 | `theme` | Optional: accent colour and logo of the embed page. See [Theme](#theme). |
 | `activity` | Optional: how long the admin's Activity page keeps visits. See [Activity](#activity). |
-| `embed_frame_ancestors` | Origins allowed to embed `/embed/<project>` in an iframe: `https://example.org`, `https://*.example.org`, `http://localhost:3000`. `'self'` is always allowed. |
+| `embed_frame_ancestors` | Origins allowed to embed `/embed/<project>` in an iframe: `https://example.org`, `https://*.example.org`, `http://localhost:3000`. `'self'` is always allowed. These origins can also [send keys](exposure.md#send-keys-to-a-session) to the session they show. |
 | `nodes` | Nodes by name (lower-case letters, digits, `-`). |
 | `projects` | Projects by name (same rule); the name appears in `/embed/<project>`. |
 
